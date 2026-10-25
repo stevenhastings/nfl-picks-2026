@@ -1,0 +1,62 @@
+{
+  "1": {
+    "dates": "Sept. 9–14",
+    "linesLocked": "Wed, Sept. 9, 1 p.m. ET",
+    "nflComRecordsEnteringWeek": {
+      "Bergman": "0-0",
+      "Cersosimo": "0-0",
+      "Filice": "0-0",
+      "Kownack": "0-0",
+      "Parr": "0-0",
+      "Consensus": "0-0"
+    }
+  },
+  "2": {
+    "dates": "Sept. 17–21",
+    "linesLocked": "Thu, Sept. 17, 1 p.m. ET",
+    "nflComRecordsEnteringWeek": {
+      "Bergman": "10-6",
+      "Cersosimo": "13-3",
+      "Filice": "9-7",
+      "Kownack": "12-4",
+      "Parr": "11-5",
+      "Consensus": "5-0"
+    }
+  },
+  "3": {
+    "dates": "Sept. 24–28",
+    "linesLocked": "Thu, Sept. 24, 1 p.m. ET",
+    "nflComRecordsEnteringWeek": {
+      "Bergman": "19-13",
+      "Cersosimo": "23-9",
+      "Filice": "19-13",
+      "Kownack": "22-10",
+      "Parr": "20-12",
+      "Consensus": "11-4"
+    }
+  },
+  "4": {
+    "dates": "Oct. 1–5",
+    "linesLocked": "Thu, Oct. 1, 1 p.m. ET",
+    "nflComRecordsEnteringWeek": {
+      "Bergman": "26-22",
+      "Cersosimo": "31-17",
+      "Filice": "25-23",
+      "Kownack": "30-18",
+      "Parr": "28-20",
+      "Consensus": "17-8"
+    }
+  },
+  "5": {
+    "dates": "Oct. 8–12 · Byes: CAR, KC",
+    "linesLocked": "Thu, Oct. 8, 1:30 p.m. ET",
+    "nflComRecordsEnteringWeek": {
+      "Bergman": "34-30",
+      "Cersosimo": "40-24",
+      "Filice": "34-30",
+      "Kownack": "39-25",
+      "Parr": "38-26",
+      "Consensus": "20-11"
+    }
+  }
+}

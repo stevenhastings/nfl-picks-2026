@@ -1,0 +1,205 @@
+[
+  {
+    "wk": 1,
+    "k": "NO @ DET",
+    "who": "Cersosimo",
+    "article": "DET 32-22",
+    "video": "DET 33-22"
+  },
+  {
+    "wk": 1,
+    "k": "BUF @ HOU",
+    "who": "Parr",
+    "article": "HOU 23-21",
+    "video": "HOU 24-21"
+  },
+  {
+    "wk": 1,
+    "k": "BAL @ IND",
+    "who": "Parr",
+    "article": "BAL 28-24",
+    "video": "BAL 27-25"
+  },
+  {
+    "wk": 1,
+    "k": "ATL @ PIT",
+    "who": "Parr",
+    "article": "PIT 23-17",
+    "video": "PIT 28-17"
+  },
+  {
+    "wk": 1,
+    "k": "MIA @ LV",
+    "who": "Parr",
+    "article": "LV 26-16",
+    "video": "LV 27-16"
+  },
+  {
+    "wk": 1,
+    "k": "DAL @ NYG",
+    "who": "Parr",
+    "article": "DAL 31-28",
+    "video": "DAL 34-28"
+  },
+  {
+    "wk": 2,
+    "k": "CAR @ ATL",
+    "who": "Parr",
+    "article": "CAR 24-17",
+    "video": "CAR 25-16"
+  },
+  {
+    "wk": 2,
+    "k": "NO @ BAL",
+    "who": "Parr",
+    "article": "BAL 26-17",
+    "video": "BAL 27-21"
+  },
+  {
+    "wk": 2,
+    "k": "CIN @ HOU",
+    "who": "Parr",
+    "article": "HOU 24-21",
+    "video": "HOU 24-20"
+  },
+  {
+    "wk": 2,
+    "k": "PHI @ TEN",
+    "who": "Parr",
+    "article": "PHI 21-13",
+    "video": "PHI 20-14"
+  },
+  {
+    "wk": 2,
+    "k": "SEA @ ARI",
+    "who": "Cersosimo",
+    "article": "SEA 20-18",
+    "video": "SEA 20-19"
+  },
+  {
+    "wk": 2,
+    "k": "WAS @ DAL",
+    "who": "Parr",
+    "article": "DAL 31-24",
+    "video": "DAL 31-27"
+  },
+  {
+    "wk": 3,
+    "k": "ATL @ GB",
+    "who": "Parr",
+    "article": "GB 24-21",
+    "video": "GB 26-21"
+  },
+  {
+    "wk": 3,
+    "k": "NYJ @ DET",
+    "who": "Parr",
+    "article": "DET 30-24",
+    "video": "DET 30-21"
+  },
+  {
+    "wk": 3,
+    "k": "HOU @ IND",
+    "who": "Cersosimo",
+    "article": "HOU 20-19",
+    "video": "HOU 20-18"
+  },
+  {
+    "wk": 3,
+    "k": "NE @ JAX",
+    "who": "Parr",
+    "article": "JAX 23-20",
+    "video": "JAX 23-21"
+  },
+  {
+    "wk": 4,
+    "k": "NE @ BUF",
+    "who": "Parr",
+    "article": "BUF 27-21",
+    "video": "BUF 31-21"
+  },
+  {
+    "wk": 4,
+    "k": "DAL @ HOU",
+    "who": "Parr",
+    "article": "HOU 27-23",
+    "video": "DAL 27-23"
+  },
+  {
+    "wk": 4,
+    "k": "ARI @ NYG",
+    "who": "Parr",
+    "article": "ARI 21-19",
+    "video": "NYG 21-19"
+  },
+  {
+    "wk": 4,
+    "k": "LAR @ PHI",
+    "who": "Cersosimo",
+    "article": "PHI 26-23",
+    "video": "PHI 24-16"
+  },
+  {
+    "wk": 4,
+    "k": "LAC @ SEA",
+    "who": "Parr",
+    "article": "SEA 26-17",
+    "video": "SEA 23-18"
+  },
+  {
+    "wk": 4,
+    "k": "DEN @ SF",
+    "who": "Cersosimo",
+    "article": "SF 27-22",
+    "video": "SF 30-24"
+  },
+  {
+    "wk": 5,
+    "k": "TB @ DAL",
+    "who": "Parr",
+    "article": "DAL 30-20",
+    "video": "DAL 28-20"
+  },
+  {
+    "wk": 5,
+    "k": "PHI vs JAX",
+    "who": "Parr",
+    "article": "JAX 23-14",
+    "video": "JAX 23-16"
+  },
+  {
+    "wk": 5,
+    "k": "IND @ PIT",
+    "who": "Parr",
+    "article": "PIT 21-18",
+    "video": "IND 21-20"
+  },
+  {
+    "wk": 5,
+    "k": "HOU @ TEN",
+    "who": "Parr",
+    "article": "HOU 23-14",
+    "video": "HOU 26-16"
+  },
+  {
+    "wk": 5,
+    "k": "DET @ ARI",
+    "who": "Parr",
+    "article": "DET 32-26",
+    "video": "DET 30-27"
+  },
+  {
+    "wk": 5,
+    "k": "SF @ SEA",
+    "who": "Parr",
+    "article": "SEA 24-20",
+    "video": "SF 24-21"
+  },
+  {
+    "wk": 5,
+    "k": "BUF @ LAR",
+    "who": "Parr",
+    "article": "LAR 31-27",
+    "video": "LAR 31-30"
+  }
+]

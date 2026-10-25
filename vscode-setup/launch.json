@@ -1,0 +1,7 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Debug build", "type": "node", "request": "launch", "program": "${workspaceFolder}/scripts/build.js", "skipFiles": ["<node_internals>/**"] },
+    { "name": "Debug check", "type": "node", "request": "launch", "program": "${workspaceFolder}/scripts/check.js", "skipFiles": ["<node_internals>/**"] }
+  ]
+}

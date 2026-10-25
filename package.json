@@ -1,0 +1,12 @@
+{
+  "name": "nfl-picks-2026",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NFL.com analyst game picks for the 2026 season, with final scores, average predictions and closest-call tracking",
+  "scripts": {
+    "check": "node scripts/check.js",
+    "build": "node scripts/build.js",
+    "all": "node scripts/check.js && node scripts/build.js"
+  },
+  "engines": { "node": ">=18" }
+}

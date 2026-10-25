@@ -1,0 +1,19 @@
+{
+  "season": 2026,
+  "refresh_live_data": false,
+  "schedule_url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
+  "elo": {
+    "initial_rating": 1500.0,
+    "k_factor": 20.0,
+    "home_advantage": 55.0
+  },
+  "features": {
+    "form_games": 4,
+    "form_shrinkage_games": 3.0,
+    "pregame_hours": 24
+  },
+  "analysts": {
+    "prior_games": 20.0,
+    "max_weight_ratio": 3.0
+  }
+}

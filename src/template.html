@@ -1,0 +1,196 @@
+<title>NFL.com Picks, Weeks 1–5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one ledger column — week tabs, week header with editor records, then a game-by-game pick grid ending in average prediction vs final */
+:root{
+  --bg:#f3f5f1; --surface:#ffffff; --fg:#1b2420; --muted:#5d6b63; --line:#d9dfd9;
+  --accent:#1f6b45; --accent-soft:#e2efe7; --split:#9a5b12; --split-soft:#f8ecd9;
+  --miss:#b03a2e; --miss-soft:#f7e3e0;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111714; --surface:#18201c; --fg:#e4ebe6; --muted:#93a39a; --line:#2b3530;
+  --accent:#5cc28c; --accent-soft:#1d3528; --split:#e0a75a; --split-soft:#3a2b17;
+  --miss:#ef8a7e; --miss-soft:#3d221f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111714; --surface:#18201c; --fg:#e4ebe6; --muted:#93a39a; --line:#2b3530;
+  --accent:#5cc28c; --accent-soft:#1d3528; --split:#e0a75a; --split-soft:#3a2b17;
+  --miss:#ef8a7e; --miss-soft:#3d221f; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.45}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:20px;padding-block:28px 48px;display:grid;gap:22px}
+header{display:grid;gap:6px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(30px,5vw,44px);line-height:1;margin:0;text-wrap:balance}
+.sub{color:var(--muted);max-width:72ch;margin:0}
+a{color:var(--accent)}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px}
+.tabs button{font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:.03em;border:0;background:transparent;color:var(--muted);padding:6px 14px;border-radius:5px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--accent);color:var(--surface)}
+.tabs button:focus-visible,.btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btn{font-family:var(--body);font-weight:600;font-size:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:8px 14px;border-radius:6px;cursor:pointer}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{width:12px;height:12px;border-radius:3px;display:inline-block}
+section.week{display:grid;gap:12px}
+.whead{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline}
+.whead h2{font-family:var(--display);font-size:28px;margin:0}
+.whead .meta{color:var(--muted);font-size:13px}
+.recs{display:flex;flex-wrap:wrap;gap:6px}
+.rec{font-family:var(--mono);font-size:12px;background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:3px 8px}
+.rec b{font-family:var(--body);font-weight:600;margin-right:4px}
+.rec.lab{border-style:dashed;color:var(--muted)}
+.scroll{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;min-width:1780px;font-variant-numeric:tabular-nums}
+tr.grp th{font-family:var(--body);font-size:11px;letter-spacing:.04em;text-transform:none;border-bottom:0;padding-block:6px 0}
+tr.grp th.g1{color:var(--accent)}
+tr.grp th.g2{color:var(--split);border-left:2px solid var(--line)}
+th.gs,td.gs{border-left:2px solid var(--line)}
+td.pk{padding-inline:8px}
+details.note summary{cursor:pointer;color:var(--fg)}
+.difflist{margin:8px 0 0;padding-left:18px;columns:2 320px;font-family:var(--mono);font-size:12px}
+th,td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;background:var(--bg)}
+th.res,td.res{border-left:2px solid var(--line)}
+td.when{font-family:var(--mono);font-size:12px;color:var(--muted);white-space:nowrap}
+.match{font-weight:600;white-space:nowrap}
+.match small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.line{font-family:var(--mono);font-size:12px;white-space:nowrap}
+.pk{font-family:var(--mono);font-size:13px;white-space:nowrap}
+.pk b{display:inline-block;min-width:3.2ch;font-weight:600}
+.pk.minor b{color:var(--split)}
+.pk.hit b{color:var(--accent)}
+.pk.miss b{color:var(--miss);text-decoration:line-through;text-decoration-thickness:1px}
+.pk.miss{color:var(--muted)}
+.cons{font-family:var(--display);font-weight:600;font-size:17px;white-space:nowrap}
+.cons span{display:inline-block;padding:1px 8px;border-radius:4px;background:var(--accent-soft);color:var(--accent)}
+.cons.split span{background:var(--split-soft);color:var(--split)}
+.cons.wrong span{background:var(--miss-soft);color:var(--miss)}
+.sc{font-family:var(--mono);font-size:13px;white-space:nowrap;line-height:1.5}
+.sc .w{font-weight:600}
+.sc .t{color:var(--muted)}
+.sc .ot{font-size:10px;letter-spacing:.06em;color:var(--muted);margin-left:4px}
+.pending{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.why{font-size:13px;white-space:nowrap}
+.cl{font-weight:600}
+.cl.ok{color:var(--accent)}
+.cl.no{color:var(--miss)}
+.tally{display:grid;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.tally h3{font-family:var(--display);font-size:20px;margin:0}
+.note{font-size:13px;color:var(--muted);max-width:90ch;margin:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">2026 regular season · NFL.com Game Picks series</div>
+    <h1>NFL.com Picks, Weeks 1–5</h1>
+    <p class="sub">Winner and predicted score from 13 NFL.com analysts for all 79 games: the five editors in NFL.com's written Game Picks articles (Bergman, Cersosimo, Filice, Kownack, Parr) and the eight added analysts on the pick board in NFL's YouTube Game Preview videos (Colleen Wolfe, Grant Gordon, Kevin Patra, Lance Zierlein, Bucky Brooks, Tom Grossi, Brandon Perna, Nick Shook). Includes the FanDuel line, the average predicted score and the final score for every game played through Thursday, Oct. 8.</p>
+  </header>
+
+  <div class="bar">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <button class="btn" id="copy" type="button">Copy as CSV</button>
+  </div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--accent-soft);border:1px solid var(--accent)"></i>Unanimous pick</span>
+    <span><i class="sw" style="background:var(--split-soft);border:1px solid var(--split)"></i>Split decision</span>
+    <span><i class="sw" style="background:var(--miss-soft);border:1px solid var(--miss)"></i>Majority pick lost</span>
+    <span>Played games: correct picks in green, misses struck through</span>
+    <span>Picked scores are winner first · Avg and final are away – home</span>
+    <span>Closest prediction: fewest total points missed (green = also picked the winner)</span>
+  </div>
+
+  <div id="weeks"></div>
+
+  <p class="note" id="status"></p>
+  <div class="note" style="display:grid;gap:6px">
+    <p class="note"><b>Avg predicted</b>, <b>Consensus</b> and <b>Closest prediction</b> use all 13 analysts. <b>"?"</b> marks a predicted score that is still missing. NFL.com's Week 2 article cuts off during the Lions–Bills picks. Cersosimo's and Parr's picks (both Bills 31-24) come from NFL.com's video pick graphic, and Parr's 49ers–Rams score (Rams 27-21) was supplied separately. Filice's and Kownack's Lions–Bills scores are still unknown. Both are shown as Bills picks because the editors' published records only add up if they picked Buffalo. That game's average and closest call use the scores that are known.</p>
+    <p class="note"><b>Video board picks</b> were read from the "Game Preview Picks" card board near the end of each of NFL's 79 YouTube Game Preview videos. In Week 3, Perna picked Vikings–Buccaneers as a 13-13 tie, shown as TIE and counted as a miss. Cersosimo and Parr also appear on the video boards; their columns here use the written article, which is what NFL.com's published records count. Where their video card differs, it is listed below.</p>
+    <details class="note"><summary>Cersosimo and Parr: article vs. video card differences (<span id="ndiff"></span>)</summary><ul class="difflist" id="difflist"></ul></details>
+    <p class="note"><b>Records</b> on each week are each analyst's record for that week, worked out from the final scores. They match the season records NFL.com prints at the top of each article for Weeks 1, 2 and 4. For Week 3, NFL.com credits Cersosimo and Kownack with one more win each than the published picks and final scores support.</p>
+    <p class="note">Picks: NFL.com <a href="https://www.nfl.com/news/nfl-picks-week-1-2026-nfl-season" target="_blank" rel="noopener">Week 1</a> · <a href="https://www.nfl.com/news/nfl-picks-week-2-2026-nfl-season" target="_blank" rel="noopener">Week 2</a> · <a href="https://www.nfl.com/news/nfl-picks-week-3-2026-nfl-season" target="_blank" rel="noopener">Week 3</a> · <a href="https://www.nfl.com/news/nfl-picks-week-4-2026-nfl-season" target="_blank" rel="noopener">Week 4</a> · <a href="https://www.nfl.com/news/nfl-picks-week-5-2026-nfl-season" target="_blank" rel="noopener">Week 5</a>. Video boards: NFL on YouTube, e.g. <a href="https://www.youtube.com/watch?v=RkYf4o2pyv4" target="_blank" rel="noopener">Bears vs Packers, Week 5 Game Preview</a>. Final scores: <a href="https://www.pro-football-reference.com/years/2026/games.htm" target="_blank" rel="noopener">Pro Football Reference</a>, cross-checked against ESPN and Sportradar.</p>
+  </div>
+</div>
+
+<script>
+/*DATA*/
+const ED=ANALYSTS.map(a=>a.name);
+const NA=ANALYSTS.filter(a=>a.source==="article").length; // article analysts come first, then the YouTube Game Preview board analysts
+const WEEKS=[1,2,3,4,5];
+const team=p=>p.split(" ")[0];
+function consensus(p){const c={};p.forEach(x=>{const t=team(x);c[t]=(c[t]||0)+1});const [t,n]=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return{t,n}}
+function avg(g){const a=g[2],h=g[3];const A=[],H=[];
+  g[7].forEach(x=>{const [t,s]=x.split(" ");if(!s||s.includes("?"))return;const [w,l]=s.split("-").map(Number);
+    if(t===a){A.push(w);H.push(l)}else{H.push(w);A.push(l)}});
+  const m=v=>v.length?(v.reduce((x,y)=>x+y,0)/v.length):null;return{a:m(A),h:m(H),n:A.length}}
+const winner=g=>g[10]?(g[10][0]>g[10][1]?g[2]:g[3]):null;
+// Closest prediction: total points missed across both teams; editors without a full score are skipped
+function closest(g){if(!g[10])return null;const [fa,fh]=g[10];const errs=[];
+  g[7].forEach((x,i)=>{const [t,s]=x.split(" ");if(!s||s.includes("?"))return;const [w,l]=s.split("-").map(Number);
+    const pa=t===g[2]?w:l, ph=t===g[2]?l:w;errs.push({i,e:Math.abs(pa-fa)+Math.abs(ph-fh),ok:t===winner(g)})});
+  if(errs.length<3)return{none:true,n:errs.length};const m=Math.min(...errs.map(x=>x.e));return{best:errs.filter(x=>x.e===m),e:m}}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const f1=x=>x==null?"–":x.toFixed(1);
+function weekRecs(wk){const g=W[wk].g.filter(x=>x[10]);if(!g.length)return null;
+  const r=ED.map((_,i)=>g.filter(x=>team(x[7][i])===winner(x)).length);
+  const c=g.filter(x=>consensus(x[7]).t===winner(x)).length;return{r,c,n:g.length}}
+function render(wk){
+  const d=W[wk];
+  const rows=d.g.map(g=>{const [day,time,a,h,venue,spr,ou,p,why,vs,fin]=g;const c=consensus(p);const win=winner(g);const av=avg(g);
+    const cc=["cons"];if(c.n<p.length)cc.push("split");if(win&&c.t!==win)cc.push("wrong");
+    const final=fin?`<span class="${fin[0]>fin[1]?"w":"t"}">${a} ${fin[0]}</span> – <span class="${fin[1]>fin[0]?"w":"t"}">${h} ${fin[1]}</span>${fin[2]?'<span class="ot">OT</span>':""}`:'<span class="pending">Not played yet</span>';
+    return `<tr><td class="when">${day}<br>${time}</td>
+    <td class="match">${a} ${vs?"vs.":"@"} ${h}<small>${esc(venue)}</small></td>
+    <td class="line">${spr}<br>O/U ${ou}</td>
+    ${p.map((x,i)=>{const [t,s]=x.split(" ");const k=win?(t===win?"hit":"miss"):(t!==c.t?"minor":"");return `<td class="pk ${k}${i===NA?" gs":""}"><b>${t}</b> ${s}</td>`}).join("")}
+    <td class="${cc.join(" ")}"><span>${c.t} ${c.n}–${p.length-c.n}</span></td>
+    <td class="sc res">${av.n>=3?`${a} ${f1(av.a)} – ${h} ${f1(av.h)}${av.n<p.length?`<br><span class="pending">${av.n} of ${p.length} scores</span>`:""}`:`<span class="pending">Only ${av.n} of ${p.length} scores<br>published</span>`}</td>
+    <td class="sc">${final}</td>
+    <td class="why">${(()=>{const c=closest(g);if(!c)return '<span class="pending">After kickoff</span>';if(c.none)return `<span class="pending">Only ${c.n} of ${p.length} scores<br>published</span>`;
+      return c.best.map(b=>`<span class="cl ${b.ok?"ok":"no"}">${ED[b.i]}</span>`).join(", ")+`<br><span class="pending">off by ${c.e} pts${c.best.length>1?" (tie)":""}${c.best.every(b=>!b.ok)?" · wrong winner":""}</span>`})()}</td></tr>`}).join("");
+  const unan=d.g.filter(g=>consensus(g[7]).n===g[7].length).length, played=d.g.filter(g=>g[10]).length;
+  const wr=weekRecs(wk);
+  const recs=wr?ED.map((e,i)=>`<span class="rec"><b>${e}</b>${wr.r[i]}-${wr.n-wr.r[i]}</span>`).join("")+`<span class="rec"><b>Consensus</b>${wr.c}-${wr.n-wr.c}</span><span class="rec lab">week record${played<d.g.length?`, ${played} of ${d.g.length} played`:""}</span>`:"";
+  const ct=closeTally([wk]);const close=ct.games?ED.map((e,i)=>`<span class="rec"><b>${e}</b>${ct.c[i]}</span>`).join("")+`<span class="rec lab">times closest this week (ties count for each)</span>`:"";
+  const season=Object.entries(d.recs).map(([k,v])=>`<span class="rec"><b>${k}</b>${v}</span>`).join("")+`<span class="rec lab">season record entering week (NFL.com)</span>`;
+  return `<section class="week"><div class="whead"><h2>Week ${wk}</h2><span class="meta">${d.dates} · ${d.g.length} games · ${unan} unanimous, ${d.g.length-unan} split · lines locked ${d.lock}</span></div>
+  <div class="recs">${recs}</div>${close?`<div class="recs">${close}</div>`:""}${wk>1?`<div class="recs">${season}</div>`:""}
+  <div class="scroll"><table><thead><tr class="grp"><th colspan="3"></th><th colspan="${NA}" class="g1">NFL.com article picks</th><th colspan="${ED.length-NA}" class="g2">NFL YouTube Game Preview board</th><th colspan="4" class="res"></th></tr><tr><th>When (ET)</th><th>Matchup</th><th>Line</th>${ED.map((e,i)=>`<th class="${i===NA?"gs":""}">${e}</th>`).join("")}<th>Consensus</th><th class="res">Avg predicted</th><th>Final</th><th>Closest prediction</th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+}
+function closeTally(wks){const c=ED.map(()=>0),err=ED.map(()=>[]),right=ED.map(()=>0);let games=0;
+  for(const wk of wks)for(const g of W[wk].g){if(g[10])g[7].forEach((x,i)=>{if(team(x)===winner(g))right[i]++});
+    const r=closest(g);if(!r||r.none)continue;games++;r.best.forEach(b=>c[b.i]++);
+    const [fa,fh]=g[10];g[7].forEach((x,i)=>{const [t,s]=x.split(" ");if(s.includes("?"))return;const [w,l]=s.split("-").map(Number);
+      const pa=t===g[2]?w:l,ph=t===g[2]?l:w;err[i].push(Math.abs(pa-fa)+Math.abs(ph-fh))})}
+  return{c,games,right,avgErr:err.map(v=>v.length?v.reduce((a,b)=>a+b,0)/v.length:null)}}
+function tallyBox(){const t=closeTally(WEEKS);const played=WEEKS.reduce((n,w)=>n+W[w].g.filter(g=>g[10]).length,0);
+  const order=ED.map((e,i)=>i).sort((a,b)=>t.c[b]-t.c[a]||t.avgErr[a]-t.avgErr[b]);
+  return `<div class="tally"><h3>Closest predictions, Weeks 1–5</h3>
+  <div class="recs">${order.map(i=>`<span class="rec"><b>${ED[i]}</b>${t.c[i]} closest · ${t.right[i]}-${played-t.right[i]} picks · avg miss ${t.avgErr[i].toFixed(1)} pts</span>`).join("")}</div>
+  <p class="note">Records cover all ${played} games played. Closest counts cover the ${t.games} of them with at least three published predicted scores. "Avg miss" is the average total points an analyst's predicted score was off by, both teams combined. Ties count for each analyst.</p></div>`}
+let cur="all";
+function show(){
+  document.getElementById("weeks").innerHTML=(cur==="all"?tallyBox():"")+(cur==="all"?WEEKS:[+cur]).map(render).join("");
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.w===cur?"true":"false"));
+  try{localStorage.setItem("wk",cur)}catch(e){}
+}
+const tabs=document.getElementById("tabs");
+[["all","All"],...WEEKS.map(w=>[String(w),"Week "+w])].forEach(([w,l])=>{const b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.dataset.w=w;b.textContent=l;b.onclick=()=>{cur=w;show()};tabs.appendChild(b)});
+try{const s=localStorage.getItem("wk");if(s&&(s==="all"||W[s]))cur=s}catch(e){}
+show();
+try{document.getElementById("ndiff").textContent=DIFFS.length+" picks";document.getElementById("difflist").replaceChildren(...DIFFS.map(d=>{const li=document.createElement("li");li.textContent=`Wk ${d.wk} ${d.k}, ${d.who}: article ${d.article}, video ${d.video}`;return li}))}catch(e){}
+document.getElementById("copy").onclick=async()=>{
+  const head=["Week","Day","Time ET","Away","Home","Venue","Spread","O/U",...ED.flatMap(e=>[e+" pick",e+" score"]),"Consensus","Consensus votes","Avg pred away","Avg pred home","Final away","Final home","OT","Closest prediction","Closest miss (pts)"];
+  const lines=[head.join(",")];
+  for(const wk of WEEKS)for(const g of W[wk].g){const c=consensus(g[7]);const av=avg(g);const f=g[10]||["","",""];
+    lines.push([wk,g[0],g[1],g[2],g[3],'"'+g[4]+'"',g[5],g[6],...g[7].flatMap(x=>x.split(" ")),c.t,c.n+"-"+(g[7].length-c.n),av.n>=3?f1(av.a):"",av.n>=3?f1(av.h):"",f[0],f[1],f[2]?"OT":"",...(()=>{const r=closest(g);return r&&!r.none?[r.best.map(b=>ED[b.i]).join(" / "),r.e]:["",""]})()].join(","))}
+  const csv=lines.join("\n"),st=document.getElementById("status");
+  try{await navigator.clipboard.writeText(csv);st.textContent="Copied 79 games as CSV. Paste into any spreadsheet."}
+  catch(e){st.innerHTML='Clipboard is blocked here. Select the text below and copy it.<textarea id="csvout" rows="6" style="width:100%;margin-top:8px;font-family:var(--mono);font-size:12px">'+esc(csv)+'</textarea>';document.getElementById("csvout").select()}
+};
+</script>

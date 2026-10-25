@@ -1,0 +1,9 @@
+{
+  "source_url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
+  "loaded_from": "C:\\Users\\steve\\Projects\\nfl-picks-2026\\data\\nflverse_games.csv",
+  "retrieved_at_utc": "2026-10-25T05:59:32+00:00",
+  "usable_regular_season_games": 6991,
+  "warnings": [
+    "Excluded 248 regular-season rows without kickoff times (examples: 1999_01_MIN_ATL, 1999_01_KC_CHI, 1999_01_PIT_CLE, 1999_01_OAK_GB, 1999_01_BUF_IND)"
+  ]
+}
