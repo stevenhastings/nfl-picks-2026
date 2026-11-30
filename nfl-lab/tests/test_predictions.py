@@ -1,10 +1,14 @@
 import csv
+import os
+import subprocess
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import duckdb
 import pytest
 
-from nfl_lab import collection, grading, predict
+from nfl_lab import collection, grading, hypotheses, predict
 from nfl_lab.collectors.common import Records
 from nfl_lab.export import write_log
 from nfl_lab.storage.store import observations_before
@@ -12,6 +16,7 @@ from nfl_lab.storage.store import observations_before
 KICKOFF = datetime(2023, 11, 12, 18, tzinfo=UTC)
 FREEZE = KICKOFF - timedelta(hours=2)
 GAME_ID = "2023_10_BUF_NE"
+SKILL = Path(__file__).resolve().parents[1] / "skill"
 
 
 def fixture_game(**overrides):
@@ -91,6 +96,32 @@ def test_frozen_predictions_survive_postkickoff_writes_and_autograde(tmp_path, m
             rows = list(csv.reader(stream))
         assert rows[0] == ["week", "game", "home_win_prob", "model", "brier"]
         assert len(rows) == 3 and {row[3] for row in rows[1:]} == {"elo", "market"}
+        skill_template = SKILL / "templates" / "predictions_log.csv"
+        skill_export = write_log(db, tmp_path, template=skill_template, output=tmp_path / "skill-export.csv")
+        script = SKILL / "scripts" / "lab.py"
+        environment = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+        grade_output = subprocess.check_output(
+            [sys.executable, str(script), "grade", str(skill_export)], encoding="utf-8", env=environment,
+        )
+        calibration = subprocess.check_output(
+            [sys.executable, str(script), "calibrate", str(skill_export), "--exclude-late"],
+            encoding="utf-8", env=environment,
+        )
+        assert "Graded 1 of 1 rows" in grade_output
+        assert "Market " in calibration and "Market nan" not in calibration
+        assert "## Calibration" in calibration
+        with skill_export.open(encoding="utf-8", newline="") as stream:
+            skill_rows = list(csv.DictReader(stream))
+        assert len(skill_rows) == 1
+        skill_row = skill_rows[0]
+        assert list(skill_row) == skill_template.read_text(encoding="utf-8").strip().split(",")
+        assert skill_row["our_pick"] == "NE"
+        assert skill_row["our_spread_call"] == "NE -1"
+        assert skill_row["closing_spread_home"] == "-3.0"
+        assert (skill_row["ats_result"], skill_row["total_result"], skill_row["beat_closing_line"]) == (
+            "W", "L", "1",
+        )
+
 
     collect(tmp_path, ["schedules", "results"], monkeypatch, KICKOFF+timedelta(hours=6),
             fixture_game(home_score="28", away_score="14"))
@@ -106,3 +137,18 @@ def test_live_market_keeps_closing_quotes_out_of_pregame_inputs(tmp_path, monkey
         assert db.sql("SELECT model_id, freeze_spread, market_quote_id FROM predictions").fetchone() == (
             "elo", None, None,
         )
+
+def test_hypothesis_seed_replaces_provisional_definitions_and_preserves_canonical_status():
+    ledger = SKILL / "templates" / "knowledge_ledger.md"
+    with duckdb.connect() as db:
+        assert hypotheses.seed(db, ledger) == ("H-01", "H-02", "H-03")
+        db.execute("""
+            UPDATE hypotheses SET statement='Provisional', seed_source='working descriptions',
+                status='rejected', evidence='Old provisional result' WHERE hypothesis_id='H-03'
+        """)
+        db.execute("UPDATE hypotheses SET status='rejected' WHERE hypothesis_id='H-01'")
+        hypotheses.seed(db, ledger)
+        assert db.sql("""
+            SELECT hypothesis_id, status, evidence FROM hypotheses ORDER BY hypothesis_id
+        """).fetchall() == [("H-01", "rejected", None), ("H-02", "testing", None), ("H-03", "testing", None)]
+        assert "wind" in db.sql("SELECT statement FROM hypotheses WHERE hypothesis_id='H-03'").fetchone()[0]

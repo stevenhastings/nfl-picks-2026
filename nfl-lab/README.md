@@ -110,3 +110,14 @@ The CSV exporter reads the header directly from the existing skill template and 
 ```powershell
 .\.venv\Scripts\nfl-lab.exe export --template .\skill\templates\predictions_log.csv
 ```
+
+The bundled skill template has one row per pick, so its export contains the official Elo picks. The CSV converts the home-margin convention to sportsbook spreads and uses the picked team's probability. It carries frozen market inputs when present. It leaves skill-authored confidence, principles, and review notes blank.
+
+```powershell
+.\.venv\Scripts\nfl-lab.exe seed-hypotheses
+.\.venv\Scripts\nfl-lab.exe export
+.\.venv\Scripts\python.exe .\skill\scripts\lab.py grade .\reports\predictions_log.csv
+.\.venv\Scripts\python.exe .\skill\scripts\lab.py calibrate .\reports\predictions_log.csv --exclude-late
+```
+
+The seed command reads the ledger's TESTING section. Reseeding preserves the status and evidence of canonical entries whose definitions are unchanged.

@@ -5,3 +5,5 @@ logs/
 *.egg-info/
 build/
 /data/
+/reports/predictions_log.csv
+/reports/predictions_log.csv.bak

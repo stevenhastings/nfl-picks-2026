@@ -6,7 +6,7 @@ from pathlib import Path
 import duckdb
 from filelock import FileLock
 
-from . import backtest, export, grading, predict
+from . import backtest, export, grading, hypotheses, predict
 from .collection import _transaction
 from .storage.store import initialize
 
@@ -38,8 +38,11 @@ def add_commands(commands):
     log.add_argument("--template", type=Path)
     log.add_argument("--output", type=Path)
 
+    seeds = commands.add_parser("seed-hypotheses", help="import the skill ledger's TESTING entries")
+    seeds.add_argument("--ledger", type=Path)
 
-COMMANDS = {"predict", "grade", "market-quote", "backtest", "export"}
+
+COMMANDS = {"predict", "grade", "market-quote", "backtest", "export", "seed-hypotheses"}
 
 
 def run(args, project, current_season):
@@ -81,6 +84,10 @@ def run(args, project, current_season):
                     print(predict.add_quote(db, game_id=args.game_id, quoted_at=args.quoted_at, source=args.source,
                                             spread=args.spread, total=args.total, home_moneyline=args.home_moneyline,
                                             away_moneyline=args.away_moneyline))
+                elif args.command == "seed-hypotheses":
+                    ledger = args.ledger or (project / "skill" / "templates" / "knowledge_ledger.md")
+                    entries = hypotheses.seed(db, ledger)
+                    print(f"Seeded {len(entries)} TESTING hypotheses: {', '.join(entries)}.")
                 else:
                     print(f"{grading.grade(db)} new grades.")
             if args.command in {"predict", "grade"}:
