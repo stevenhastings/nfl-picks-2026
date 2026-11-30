@@ -4,20 +4,28 @@ Milestone 1 collects public NFL data into timestamped Parquet snapshots and Duck
 
 ## Install and collect on Windows
 
-From this directory in PowerShell:
+From the GitHub clone's `nfl-lab` directory in PowerShell (for example, `C:\Users\steve\nfl-picks-2026\nfl-lab`), pull `nfl-lab-v2` before starting. For a fresh database, run this sequence before registering scheduled tasks. It stops at the first failed step.
 
 ```powershell
-py -3 -m venv .venv
+git pull --ff-only origin nfl-lab-v2
+if ($LASTEXITCODE -ne 0) { throw 'Git pull failed.' }
+py -3.12 -m venv .venv
+if ($LASTEXITCODE -ne 0) { throw 'Virtual environment setup failed.' }
 .\.venv\Scripts\python.exe -m pip install -e '.[test]'
-.\.venv\Scripts\nfl-lab.exe collect all
-.\.venv\Scripts\python.exe -m pytest -q
+if ($LASTEXITCODE -ne 0) { throw 'Package installation failed.' }
+.\.venv\Scripts\nfl-lab.exe collect schedules --start-season 2026 --end-season 2026
+if ($LASTEXITCODE -ne 0) { throw 'Schedule collection failed.' }
+.\.venv\Scripts\nfl-lab.exe collect all --start-season 2015 --end-season 2026
+if ($LASTEXITCODE -ne 0) { throw 'Backfill failed. See logs\collection.log.' }
+.\.venv\Scripts\nfl-lab.exe verify --start-season 2015 --end-season 2026
+if ($LASTEXITCODE -ne 0) { throw 'Data verification failed.' }
 ```
 
 Use `collect schedules`, `collect results`, `collect stadiums`, `collect weather`, or `collect play_by_play` to run one collector. The default backfill starts in 2015 and includes all available game types through the current NFL season. Use `--start-season 2024 --end-season 2025` for a specific range or `--current-season` for the recurring refresh. The current-season shortcut rolls over on September 1 in US Eastern time. The August preseason can be requested explicitly once the source publishes it. Run the initial backfill before enabling the daily job. Backfills download full seasonal play-by-play files and can use hundreds of megabytes. Each repeated collection preserves another observation of the source.
 
 ## Unattended collection
 
-Register the daily task at 6 a.m. local time or pass `-At '04:30'`. The Windows account must have access to this local folder, Python installation, and the public HTTPS sources. Enter the account password at the Windows credential prompt during registration. Task Scheduler stores the task's logon credentials. Use an account permitted to log on as a batch job. Your Windows policy may require an administrator to register the job.
+Register the daily task at 6 a.m. local time or pass `-At '04:30'`. Both registration scripts resolve `nfl-lab` from their own location and use its `.venv\Scripts\python.exe` and working directory. The Windows account must have access to this local folder, Python installation, and the public HTTPS sources. Enter the account password at the Windows credential prompt during registration. Task Scheduler stores the task's logon credentials. Use an account permitted to log on as a batch job. Your Windows policy may require an administrator to register the job.
 
 ```powershell
 .\scheduler\Register-Collection.ps1
@@ -26,7 +34,7 @@ Get-ScheduledTaskInfo -TaskName 'NFL Lab Collection'
 Get-Content .\logs\collection.log -Tail 20
 ```
 
-For an unattended acceptance check, sign out before the next trigger. After signing in, check the task's new run time and successful result, and confirm fresh successful rows in `collection_runs` for all five collectors. The scheduled command uses the current-season shortcut and runs with the same exit codes as the manual command.
+For an unattended acceptance check, sign out before the next trigger. After signing in, check the task's new run time and successful result, and confirm fresh successful rows in `collection_runs` for the collectors in the daily run. The scheduled command uses the current-season shortcut and runs with the same exit codes as the manual command.
 
 To remove only the scheduled job:
 
@@ -133,6 +141,8 @@ The optional collector uses The Odds API NFL endpoint. Add `ODDS_API_KEY` to the
 ```
 
 The Odds task polls every minute. The collector makes ordinary pulls at most once per 12 hours and a final pull within three minutes of each known kickoff window. Games sharing that window use the same request. The schedule must already be populated. Manual runs follow the same rate limits as the scheduled task. Use `Unregister-ScheduledTask -TaskName 'NFL Lab Odds'` to remove this job.
+
+**Windows sleep:** A final pull requires the PC to be on and awake. In **Settings → System → Power & battery → Screen and sleep**, set the plugged-in sleep timeout to **Never** during kickoff windows, and check lid-close behavior if you use a laptop. The screen can turn off. If a known kickoff passes without a successful final response, the next odds run with a configured key logs a `Missed final pre-kickoff odds pull` warning in `logs/collection.log` with the games and UTC kickoff. Monitoring begins at the first configured run. A missed pull cannot be recovered with a post-kickoff quote.
 
 The defaults request moneyline, spread, and totals from one US region. The app reserves three credits before each request, tracks provider-reported usage, and caps its own rolling 31-day budget at 450 credits against a 500-credit plan. Routine pulls have a 240-credit sublimit, leaving capacity for final pulls. Provider quota and cooldowns can defer a pull if the key is also used elsewhere. See [provider quota documentation](https://the-odds-api.com/liveapi/guides/v4/).
 

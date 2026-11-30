@@ -27,6 +27,9 @@ CREATE TABLE IF NOT EXISTS odds_requests (
 CREATE TABLE IF NOT EXISTS odds_final_windows (
     kickoff TIMESTAMPTZ PRIMARY KEY, request_id VARCHAR NOT NULL
 );
+CREATE TABLE IF NOT EXISTS odds_audit_cursor (
+    id INTEGER PRIMARY KEY CHECK (id=1), checked_through TIMESTAMPTZ NOT NULL
+);
 """
 
 
@@ -70,6 +73,39 @@ def collect(project, config, *, clock=utc_now, fetch=odds_feed.fetch):
             db.execute(SCHEMA)
             initialize(db)
             return _poll(db, data, key, settings, clock, fetch)
+
+
+def _warn_missed_windows(db, now):
+    previous = db.execute("SELECT checked_through FROM odds_audit_cursor WHERE id=1").fetchone()
+    if previous is None:
+        db.execute("INSERT INTO odds_audit_cursor VALUES (1, ?)", [now])
+        return
+    if previous[0] >= now:
+        return
+    missed = db.execute("""
+        WITH latest_schedule AS (
+            SELECT game_id,kickoff FROM schedules WHERE as_of <= $now
+              AND (published_at IS NULL OR published_at <= $now)
+            QUALIFY row_number() OVER (PARTITION BY game_id ORDER BY collected_at DESC,run_id DESC)=1
+        )
+        SELECT s.kickoff,string_agg(s.game_id, ', ' ORDER BY s.game_id)
+        FROM latest_schedule s LEFT JOIN odds_final_windows f USING (kickoff)
+        WHERE s.kickoff > $previous AND s.kickoff <= $now AND f.kickoff IS NULL
+          AND EXISTS (
+              SELECT 1 FROM schedules known WHERE known.game_id=s.game_id AND known.kickoff=s.kickoff
+                AND known.as_of < s.kickoff
+                AND (known.published_at IS NULL OR known.published_at < s.kickoff)
+          )
+        GROUP BY s.kickoff ORDER BY s.kickoff
+    """, {"now": now, "previous": previous[0]}).fetchall()
+    for kickoff, games in missed:
+        LOGGER.warning(
+            "Missed final pre-kickoff odds pull for %s (kickoff %s UTC). "
+            "No successful final response was received before kickoff. Check task history, "
+            "Windows sleep settings, and the preceding odds log entries.",
+            games, kickoff.strftime("%Y-%m-%d %H:%M:%S"),
+        )
+    db.execute("UPDATE odds_audit_cursor SET checked_through=? WHERE id=1", [now])
 
 
 def _plan(db, now, settings):
@@ -130,6 +166,7 @@ def _header_int(headers, name):
 
 def _poll(db, data, key, settings, clock, fetch):
     started = clock()
+    _warn_missed_windows(db, started)
     purpose, windows, games = _plan(db, started, settings)
     if purpose is None:
         return True
@@ -157,6 +194,7 @@ def _poll(db, data, key, settings, clock, fetch):
                 credits=?, provider_remaining=?, detail=? WHERE request_id=?
         """, [captured, captured + timedelta(seconds=pause), used if used is not None else price,
               remaining, str(error), identity])
+        _warn_missed_windows(db, captured)
         LOGGER.warning("Odds %s pull failed (%s).", purpose, error)
         return False
     captured = clock()
@@ -184,6 +222,7 @@ def _poll(db, data, key, settings, clock, fetch):
     except BaseException:
         db.rollback()
         raise
+    _warn_missed_windows(db, captured)
     LOGGER.info("Odds %s pull saved %d pregame quote(s).", purpose, added)
     return True
 

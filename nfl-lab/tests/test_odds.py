@@ -137,14 +137,36 @@ def test_provider_retry_after_prevents_immediate_retries(tmp_path, monkeypatch):
         )
 
 
-def test_response_received_at_kickoff_is_excluded_from_pregame_quotes(tmp_path, monkeypatch):
+def test_response_received_at_kickoff_is_excluded_from_pregame_quotes(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("ODDS_API_KEY", "fixture")
     path = _schedule(tmp_path)
     started = KICKOFF - timedelta(minutes=2)
     ticks = iter((started, KICKOFF))
     assert odds.collect(tmp_path, {}, clock=lambda: next(ticks),
                         fetch=lambda *_: ([_event(started, -3)], {}))
+    assert f"Missed final pre-kickoff odds pull for {GAME_ID}" in caplog.text
     with duckdb.connect(str(path)) as db:
         assert db.sql("SELECT count(*) FROM market_quotes").fetchone() == (0,)
         assert db.sql("SELECT count(*) FROM odds_final_windows").fetchone() == (0,)
         assert db.sql("SELECT purpose,credits FROM odds_requests").fetchone() == ("final", 3)
+
+
+def test_resumed_odds_task_reports_missed_window_once(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("ODDS_API_KEY", "fixture")
+    _schedule(tmp_path)
+    before_sleep = KICKOFF - timedelta(hours=4)
+    assert odds.collect(tmp_path, {}, clock=lambda: before_sleep, fetch=lambda *_: ([], {}))
+    for now in (KICKOFF + timedelta(minutes=10), KICKOFF + timedelta(days=1)):
+        assert odds.collect(tmp_path, {}, clock=lambda: now, fetch=lambda *_: pytest.fail("late request"))
+    assert caplog.text.count("Missed final pre-kickoff odds pull") == 1
+    assert f"{GAME_ID} (kickoff 2026-12-06 18:00:00 UTC)" in caplog.text
+
+
+def test_successful_final_window_does_not_warn_after_kickoff(tmp_path, monkeypatch, caplog):
+    monkeypatch.setenv("ODDS_API_KEY", "fixture")
+    _schedule(tmp_path)
+    before = KICKOFF - timedelta(minutes=2)
+    assert odds.collect(tmp_path, {}, clock=lambda: before, fetch=lambda *_: ([_event(before, -3)], {}))
+    assert odds.collect(tmp_path, {}, clock=lambda: KICKOFF+timedelta(minutes=1),
+                        fetch=lambda *_: pytest.fail("late request"))
+    assert "Missed final pre-kickoff odds pull" not in caplog.text
