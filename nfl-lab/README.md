@@ -121,3 +121,19 @@ The bundled skill template has one row per pick, so its export contains the offi
 ```
 
 The seed command reads the ledger's TESTING section. Reseeding preserves the status and evidence of canonical entries whose definitions are unchanged.
+
+## Pregame odds
+
+The optional collector uses The Odds API NFL endpoint. Add `ODDS_API_KEY` to the project-local `.env` or inject it as an environment variable. The injected value takes precedence. With neither value configured, the command logs a clean skip.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[test]'
+.\.venv\Scripts\nfl-lab.exe collect odds
+.\scheduler\Register-Predictions.ps1 -OddsOnly
+```
+
+The Odds task polls every minute. The collector makes ordinary pulls at most once per 12 hours and a final pull within three minutes of each known kickoff window. Games sharing that window use the same request. The schedule must already be populated. Manual runs follow the same rate limits as the scheduled task. Use `Unregister-ScheduledTask -TaskName 'NFL Lab Odds'` to remove this job.
+
+The defaults request moneyline, spread, and totals from one US region. The app reserves three credits before each request, tracks provider-reported usage, and caps its own rolling 31-day budget at 450 credits against a 500-credit plan. Routine pulls have a 240-credit sublimit, leaving capacity for final pulls. Provider quota and cooldowns can defer a pull if the key is also used elsewhere. See [provider quota documentation](https://the-odds-api.com/liveapi/guides/v4/).
+
+Quotes from configured books are matched to the local schedule by both NFL teams and kickoff. The collector stores eligible timestamped quotes in `market_quotes`, which the existing prediction freeze already reads. It archives responses in `data/raw/odds/` and keeps the credit and kickoff-window audit in DuckDB. The final pull provides a fresh pregame quote without changing an already frozen pick or replacing the nflverse closing-line benchmark.

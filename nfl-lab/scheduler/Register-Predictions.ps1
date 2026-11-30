@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string]$TaskPrefix = 'NFL Lab',
-    [PSCredential]$Credential
+    [PSCredential]$Credential,
+    [switch]$OddsOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -22,10 +23,12 @@ $Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances 
 
 $Jobs = @(
     @{ Name = "$TaskPrefix Predictions"; Arguments = '-m nfl_lab.cli predict --due'; Minutes = 5; Offset = 1 },
+    @{ Name = "$TaskPrefix Odds"; Arguments = '-m nfl_lab.cli collect odds'; Minutes = 1; Offset = 1 },
     @{ Name = "$TaskPrefix Settlement"; Arguments = '-m nfl_lab.cli collect settlement --current-season'; Minutes = 30; Offset = 3 }
 )
 
 foreach ($Job in $Jobs) {
+    if ($OddsOnly -and $Job.Name -ne "$TaskPrefix Odds") { continue }
     $Action = New-ScheduledTaskAction -Execute $Python -WorkingDirectory $ProjectRoot -Argument $Job.Arguments
     $Trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes($Job.Offset) `
         -RepetitionInterval (New-TimeSpan -Minutes $Job.Minutes) -RepetitionDuration (New-TimeSpan -Days 3650)

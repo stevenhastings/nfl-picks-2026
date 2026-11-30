@@ -9,6 +9,7 @@ import yaml
 
 from . import health, prediction_cli
 from .collection import COLLECTORS, collect, rebuild_availability
+from .collectors import odds
 from .collectors.common import EASTERN, utc_now
 
 
@@ -17,7 +18,7 @@ def main(argv=None):
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="project directory containing config.yaml")
     subparsers = parser.add_subparsers(dest="command", required=True)
     command = subparsers.add_parser("collect", help="append a source collection")
-    command.add_argument("name", choices=[*COLLECTORS, "all", "settlement"])
+    command.add_argument("name", choices=[*COLLECTORS, "all", "settlement", "odds"])
     start = command.add_mutually_exclusive_group()
     start.add_argument("--start-season", type=int)
     start.add_argument("--current-season", action="store_true")
@@ -77,6 +78,12 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", handlers=[
         logging.StreamHandler(), logging.FileHandler(log_dir / "collection.log", encoding="utf-8"),
     ])
+    if args.name == "odds":
+        try:
+            return 0 if odds.collect(project, config.get("odds", {})) else 1
+        except (OSError, ValueError, duckdb.Error) as error:
+            logging.error("Odds collection stopped (%s).", type(error).__name__)
+            return 1
     names = {"all": list(COLLECTORS), "settlement": ["schedules", "results"]}.get(args.name, [args.name])
     try:
         success = collect(

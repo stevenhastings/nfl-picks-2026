@@ -1,3 +1,10 @@
 start_season: 2015
 retry_backoff_seconds: 5
 weather_forecasts: false
+odds:
+  routine_interval_hours: 12
+  final_window_minutes: 3
+  rolling_credit_limit: 450
+  routine_credit_limit: 240
+  markets: [h2h, spreads, totals]
+  bookmakers: [draftkings, fanduel, betmgm]
