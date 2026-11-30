@@ -121,3 +121,17 @@ The bundled skill template has one row per pick, so its export contains the offi
 ```
 
 The seed command reads the ledger's TESTING section. Reseeding preserves the status and evidence of canonical entries whose definitions are unchanged.
+
+## Milestone 3 development experiments
+
+Install the optional research dependencies and run the development sweep from this directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[research,test]'
+.\.venv\Scripts\nfl-lab.exe experiment
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The sweep is restricted to 2018–2024 for scoring. The 2015–2017 seasons initialize rating history and early fits. The research command has no 2025 holdout switch. The existing Milestone 2 baseline summary already includes 2025. Milestone 3 did not use those figures or that season's game rows to fit, tune, score, or select candidates.
+
+MLflow stores the exact feature panel, the paired game-level scores, confidence intervals, weekly model parameters, source versions, and experiment dispositions under `data/mlruns/`. Use `nfl-lab experiment --panel PATH` with its logged `feature_panel.csv` and sibling `source_metadata.json` to reproduce the sweep. The generated report is `reports/milestone_3.md`. Rejected variants are recorded in DuckDB and appended to `reports/research_rejections.md`. Weekly grading can queue a proposed hypothesis from paired closing-market errors. A proposal does not trigger a model test.

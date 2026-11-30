@@ -30,10 +30,21 @@ def main(argv=None):
     verify.add_argument("--end-season", type=int)
     verify.add_argument("--freeze-season", type=int)
     verify.add_argument("--freeze-week", type=int)
+    experiment = subparsers.add_parser("experiment", help="run both 2018–2024 development experiments")
+    experiment.add_argument("--panel", type=Path, help="replay from the bounded MLflow panel and sibling metadata")
     prediction_cli.add_commands(subparsers)
     args = parser.parse_args(argv)
 
     project = args.root.resolve()
+    if args.command == "experiment":
+        try:
+            from .research.run import run as experiments
+        except ImportError:
+            parser.exit(1, "Install the optional research dependencies with pip install -e '.[research]'.\n")
+        try:
+            return experiments(project, args.panel)
+        except (ValueError, OSError, duckdb.Error) as error:
+            parser.exit(1, f"{error}\n")
     if args.command == "rebuild-availability":
         try:
             rebuild_availability(project / "data")
