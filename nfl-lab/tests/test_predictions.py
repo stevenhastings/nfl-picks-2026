@@ -1,0 +1,108 @@
+import csv
+from datetime import UTC, datetime, timedelta
+
+import duckdb
+import pytest
+
+from nfl_lab import collection, grading, predict
+from nfl_lab.collectors.common import Records
+from nfl_lab.export import write_log
+from nfl_lab.storage.store import observations_before
+
+KICKOFF = datetime(2023, 11, 12, 18, tzinfo=UTC)
+FREEZE = KICKOFF - timedelta(hours=2)
+GAME_ID = "2023_10_BUF_NE"
+
+
+def fixture_game(**overrides):
+    return {
+        "game_id": GAME_ID, "season": "2023", "week": "10", "game_type": "REG",
+        "gameday": "2023-11-12", "gametime": "13:00", "home_team": "NE", "away_team": "BUF",
+        "stadium_id": "BOS00", "stadium": "Gillette Stadium", "roof": "outdoors",
+        "location": "Home", "home_score": "", "away_score": "", "spread_line": "3",
+        "total_line": "44", "home_moneyline": "-135", "away_moneyline": "120", **overrides,
+    }
+
+
+def collect(project, names, monkeypatch, captured, row):
+    def observations(_):
+        yield Records("fixture", captured, [row])
+
+    for name in names:
+        monkeypatch.setitem(collection.COLLECTORS, name, observations)
+    monkeypatch.setattr(grading, "utc_now", lambda: captured)
+    assert collection.collect(names, project / "data", start_season=2023, end_season=2023,
+                              ingest_mode="live", backoff=0)
+
+
+def test_frozen_predictions_survive_postkickoff_writes_and_autograde(tmp_path, monkeypatch):
+    collect(tmp_path, ["schedules"], monkeypatch, FREEZE-timedelta(days=2), fixture_game())
+    database = tmp_path / "data" / "lab.duckdb"
+    with duckdb.connect(str(database)) as db:
+        assert db.sql("SELECT count(*) FROM closing_lines").fetchone() == (0,)
+        quote = predict.add_quote(
+            db, game_id=GAME_ID, quoted_at=FREEZE-timedelta(minutes=10),
+            now=FREEZE-timedelta(minutes=9), source="fixture book", spread=1, total=43,
+            home_moneyline=-120, away_moneyline=110,
+        )
+        predict.add_quote(db, game_id=GAME_ID, quoted_at=FREEZE, now=FREEZE, source="same instant", spread=50)
+        assert predict.freeze(db, season=2023, week=10, due=True, now=FREEZE)["official"] == 2
+        frozen = db.sql("""
+            SELECT prediction_id, model_id, home_win_probability, inputs_hash, market_quote_id
+            FROM predictions WHERE official_slot=1 ORDER BY model_id
+        """).fetchall()
+        assert all(row[4] == quote and len(row[3]) == 64 for row in frozen)
+        assert predict.freeze(db, season=2023, week=10, now=FREEZE+timedelta(seconds=1))["official"] == 0
+        assert predict.freeze(db, season=2023, week=10, now=KICKOFF)["late"] == 2
+        assert db.sql("""
+            SELECT prediction_id, model_id, home_win_probability, inputs_hash, market_quote_id
+            FROM predictions WHERE official_slot=1 ORDER BY model_id
+        """).fetchall() == frozen
+        assert db.sql("SELECT count(*) FROM predictions WHERE is_late AND official_slot IS NULL").fetchone() == (2,)
+        with pytest.raises(duckdb.ConstraintException):
+            db.execute("""
+                INSERT INTO predictions SELECT 'duplicate', * EXCLUDE (prediction_id)
+                FROM predictions WHERE official_slot=1 LIMIT 1
+            """)
+
+    collect(tmp_path, ["results"], monkeypatch, KICKOFF+timedelta(hours=3),
+            fixture_game(home_score="28", away_score="14"))
+    with duckdb.connect(str(database)) as db:
+        assert db.sql("SELECT count(*) FROM prediction_grades").fetchone() == (0,)
+        assert not observations_before(db, "results", KICKOFF+timedelta(hours=4)).fetchall()
+
+    collect(tmp_path, ["schedules"], monkeypatch, KICKOFF+timedelta(hours=5),
+            fixture_game(home_score="28", away_score="14"))
+    with duckdb.connect(str(database)) as db:
+        assert db.sql("""
+            SELECT g.ats, g.totals, g.spread_clv, g.total_clv
+            FROM prediction_grades g JOIN predictions p USING (prediction_id) WHERE p.model_id='elo'
+        """).fetchone() == ("win", "loss", 2.0, 1.0)
+        assert grading.grade(db, now=KICKOFF+timedelta(hours=6)) == 0
+        assert db.sql("SELECT count(*) FROM prediction_grades").fetchone() == (2,)
+        report = tmp_path / "reports" / "2023" / "week_10.md"
+        assert "Matched closing market" in report.read_text(encoding="utf-8")
+        with pytest.raises(ValueError, match="template is missing"):
+            write_log(db, tmp_path)
+        template = tmp_path / "template.csv"
+        template.write_text("week,game,home_win_prob,model,brier\n", encoding="utf-8")
+        exported = write_log(db, tmp_path, template=template)
+        with exported.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.reader(stream))
+        assert rows[0] == ["week", "game", "home_win_prob", "model", "brier"]
+        assert len(rows) == 3 and {row[3] for row in rows[1:]} == {"elo", "market"}
+
+    collect(tmp_path, ["schedules", "results"], monkeypatch, KICKOFF+timedelta(hours=6),
+            fixture_game(home_score="28", away_score="14"))
+    with duckdb.connect(str(database)) as db:
+        assert db.sql("SELECT count(*) FROM prediction_grades").fetchone() == (2,)
+
+
+def test_live_market_keeps_closing_quotes_out_of_pregame_inputs(tmp_path, monkeypatch):
+    collect(tmp_path, ["schedules"], monkeypatch, FREEZE-timedelta(days=1), fixture_game())
+    with duckdb.connect(str(tmp_path / "data" / "lab.duckdb")) as db:
+        result = predict.freeze(db, season=2023, week=10, now=FREEZE)
+        assert result == {"official": 1, "late": 0, "without_market": 1, "games": 1}
+        assert db.sql("SELECT model_id, freeze_spread, market_quote_id FROM predictions").fetchone() == (
+            "elo", None, None,
+        )
