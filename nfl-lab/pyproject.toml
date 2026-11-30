@@ -11,6 +11,8 @@ dependencies = ["duckdb>=1.4,<2", "PyYAML>=6,<7", "filelock>=3,<4", "tzdata", "p
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
 
+research = ["numpy>=1.26,<3", "pandas>=2.2,<4", "scikit-learn>=1.4,<2", "scipy>=1.11,<2", "mlflow-skinny>=3,<4"]
+
 [project.scripts]
 nfl-lab = "nfl_lab.cli:main"
 

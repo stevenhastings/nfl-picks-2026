@@ -147,3 +147,16 @@ The Odds task polls every minute. The collector makes ordinary pulls at most onc
 The defaults request moneyline, spread, and totals from one US region. The app reserves three credits before each request, tracks provider-reported usage, and caps its own rolling 31-day budget at 450 credits against a 500-credit plan. Routine pulls have a 240-credit sublimit, leaving capacity for final pulls. Provider quota and cooldowns can defer a pull if the key is also used elsewhere. See [provider quota documentation](https://the-odds-api.com/liveapi/guides/v4/).
 
 Quotes from configured books are matched to the local schedule by both NFL teams and kickoff. The collector stores eligible timestamped quotes in `market_quotes`, which the existing prediction freeze already reads. It archives responses in `data/raw/odds/` and keeps the credit and kickoff-window audit in DuckDB. The final pull provides a fresh pregame quote without changing an already frozen pick or replacing the nflverse closing-line benchmark.
+## Milestone 3 development experiments
+
+Install the optional research dependencies and run the development sweep from this directory.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[research,test]'
+.\.venv\Scripts\nfl-lab.exe experiment
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+The sweep is restricted to 2018–2024 for scoring. The 2015–2017 seasons initialize rating history and early fits. The research command has no 2025 holdout switch. The existing Milestone 2 baseline summary already includes 2025. Milestone 3 did not use those figures or that season's game rows to fit, tune, score, or select candidates.
+
+MLflow stores the exact feature panel, the paired game-level scores, confidence intervals, weekly model parameters, source versions, and experiment dispositions under `data/mlruns/`. Use `nfl-lab experiment --panel PATH` with its logged `feature_panel.csv` and sibling `source_metadata.json` to reproduce the sweep. The generated report is `reports/milestone_3.md`. Rejected variants are recorded in DuckDB and appended to `reports/research_rejections.md`. Weekly grading can queue a proposed hypothesis from paired closing-market errors. A proposal does not trigger a model test.
