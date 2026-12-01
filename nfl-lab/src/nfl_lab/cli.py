@@ -97,11 +97,12 @@ def main(argv=None):
             logging.error("Odds collection stopped (%s).", type(error).__name__)
             return 1
     names = {"all": list(COLLECTORS), "settlement": ["schedules", "results"]}.get(args.name, [args.name])
+    ingest_mode = args.ingest_mode or ("live" if args.current_season else "backfill")
     try:
         success = collect(
             names, project / "data", start_season=start_season, end_season=end_season,
-            ingest_mode=args.ingest_mode or ("live" if args.current_season else "backfill"),
-            backoff=config["retry_backoff_seconds"], weather_forecasts=config["weather_forecasts"],
+            ingest_mode=ingest_mode, backoff=config["retry_backoff_seconds"],
+            weather_forecasts=config["weather_forecasts"] and ingest_mode == "live",
         )
     except Exception as error:
         logging.error("Collection could not run: %s", error)

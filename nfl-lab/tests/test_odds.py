@@ -11,13 +11,13 @@ KICKOFF = datetime(2026, 12, 6, 18, tzinfo=UTC)
 GAME_ID = "2026_13_BUF_NE"
 
 
-def _schedule(project):
+def _schedule(project, *, lead=timedelta(days=2)):
     folder = project / "data"
     folder.mkdir()
     path = folder / "lab.duckdb"
     with duckdb.connect(str(path)) as db:
         initialize(db)
-        capture = KICKOFF - timedelta(days=2)
+        capture = KICKOFF - lead
         db.execute("""
             INSERT INTO schedules (game_id,season,week,home_team,away_team,kickoff,
                 run_id,source,collected_at,ingest_mode,as_of)
@@ -170,3 +170,27 @@ def test_successful_final_window_does_not_warn_after_kickoff(tmp_path, monkeypat
     assert odds.collect(tmp_path, {}, clock=lambda: KICKOFF+timedelta(minutes=1),
                         fetch=lambda *_: pytest.fail("late request"))
     assert "Missed final pre-kickoff odds pull" not in caplog.text
+
+
+def test_midweek_and_final_raw_responses_preserve_an_unchanged_book_line(tmp_path, monkeypatch):
+    import json
+
+    from nfl_lab.predict import freeze_quote
+
+    monkeypatch.setenv("ODDS_API_KEY", "fixture")
+    db_path = _schedule(tmp_path, lead=timedelta(days=3))
+    midweek = KICKOFF - timedelta(hours=54)
+    final = KICKOFF - timedelta(minutes=2)
+    unchanged = _event(midweek, -2.5)
+    for now in (midweek, final):
+        assert odds.collect(tmp_path, {}, clock=lambda: now, fetch=lambda *_: ([unchanged], {}))
+    paths = (tmp_path / "data" / "raw" / "odds").glob("*.json")
+    captures = {item["purpose"]: item for item in (json.loads(path.read_text()) for path in paths)}
+    assert captures["routine"]["collected_at"] == midweek.isoformat()
+    assert captures["final"]["collected_at"] == final.isoformat()
+    assert captures["routine"]["events"] == captures["final"]["events"] == [unchanged]
+    with duckdb.connect(str(db_path)) as db:
+        assert freeze_quote(db, GAME_ID, KICKOFF - timedelta(hours=48))["spread"] == 2.5
+        assert db.sql("SELECT count(*) FROM market_quotes").fetchone() == (1,)
+        assert db.sql("SELECT count(*) FROM odds_final_windows").fetchone() == (1,)
+        assert db.sql("SELECT sum(credits) FROM odds_requests").fetchone() == (6,)

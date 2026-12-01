@@ -274,3 +274,18 @@ def test_week_and_report_dates_then_collection_fallback():
             ("undated", NOW, "collection_time"),
             ("weekly", kickoff - timedelta(hours=24), "estimated"),
         ]
+
+
+@pytest.mark.parametrize("live", [False, True])
+def test_cli_requests_forecasts_only_for_live_collections(tmp_path, monkeypatch, live):
+    from nfl_lab import cli
+
+    (tmp_path / "config.yaml").write_text(
+        "start_season: 2015\nretry_backoff_seconds: 0\nweather_forecasts: true\n",
+        encoding="utf-8",
+    )
+    captured = {}
+    monkeypatch.setattr(cli, "collect", lambda *args, **kwargs: captured.update(kwargs) or True)
+    mode = "live" if live else "backfill"
+    assert cli.main(["--root", str(tmp_path), "collect", "weather", "--ingest-mode", mode]) == 0
+    assert captured["weather_forecasts"] is live

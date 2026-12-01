@@ -1,6 +1,6 @@
 start_season: 2015
 retry_backoff_seconds: 5
-weather_forecasts: false
+weather_forecasts: true
 odds:
   routine_interval_hours: 12
   final_window_minutes: 3
