@@ -78,7 +78,7 @@ Use `nfl-lab collect DATASET --start-season 2015 --end-season 2026` to backfill 
 .\.venv\Scripts\nfl-lab.exe verify --freeze-season 2023 --freeze-week 10
 ```
 
-Run diagnostics after collection exits so DuckDB can open the file read-only. `status` shows the latest attempt, last successful time, stored row counts, coverage spans, disk usage, and failure totals. `verify` checks season coverage, provenance, collection lineage, game and venue coverage, derived roster lineage, and the agreement between Parquet, DuckDB, and run counts. It exits nonzero on a failed check. Warnings identify source limitations and legacy history.
+Run diagnostics after collection exits so DuckDB can open the file read-only. Writers retry the shared lock for up to two minutes. A timeout is journaled locally and appears in diagnostics. The next writer imports the skip into `collection_runs`. Raw polls and clean content revisions are counted separately. `status` shows the latest attempt, last successful time, stored row counts, coverage spans, disk usage, and failure totals. `verify` checks season coverage, provenance, collection lineage, game and venue coverage, derived roster lineage, and the agreement between Parquet, DuckDB, and run counts. It exits nonzero on a failed check. Warnings identify source limitations and legacy history.
 
 ## Milestone 2
 

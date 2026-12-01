@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import duckdb
 from dotenv import dotenv_values
-from filelock import FileLock
+from ..collection_lock import flush_skips, writer_lock
 
 from ..predict import add_quote, records
 from ..prediction_store import initialize
@@ -67,11 +67,12 @@ def collect(project, config, *, clock=utc_now, fetch=odds_feed.fetch):
         LOGGER.info("Odds collection skipped until the NFL schedule has been collected.")
         return True
     settings = Settings(**config)
-    with FileLock(str(data / ".collection.lock"), timeout=15):
+    with writer_lock(data, ["odds"]):
         with duckdb.connect(str(database)) as db:
             db.execute("SET TimeZone='UTC'")
             db.execute(SCHEMA)
             initialize(db)
+            flush_skips(db, data)
             return _poll(db, data, key, settings, clock, fetch)
 
 

@@ -183,3 +183,33 @@ def test_live_settlement_keeps_raw_polls_and_only_appends_changed_clean_content(
         assert season_counts(db)["schedules"] == {2023: 1}
         assert season_counts(db)["results"] == {2023: 1}
         assert _verify_snapshots(db, data) == ([], 0)
+
+
+def test_lock_contention_waits_and_persists_skip_for_diagnostics(tmp_path, monkeypatch, capsys):
+    from time import monotonic
+
+    from filelock import FileLock, Timeout
+
+    from nfl_lab import collection_lock, health
+
+    captured = KICKOFF - timedelta(days=1)
+    collect(tmp_path, ["schedules"], monkeypatch, captured, fixture_game())
+    data = tmp_path / "data"
+    monkeypatch.setattr(collection_lock, "WAIT_SECONDS", 0.1)
+    with FileLock(str(data / ".collection.lock")):
+        start = monotonic()
+        with pytest.raises(Timeout):
+            collect(tmp_path, ["schedules"], monkeypatch, captured, fixture_game())
+        assert monotonic() - start >= 0.1
+        with duckdb.connect(str(data / "lab.duckdb"), read_only=True) as db:
+            health.status(db, data)
+            assert "1 skipped operation" in capsys.readouterr().out
+            health.verify(db, data, 2023, 2023)
+            assert "skipped due to lock contention" in capsys.readouterr().out
+    collect(tmp_path, ["schedules"], monkeypatch, captured, fixture_game())
+    with duckdb.connect(str(data / "lab.duckdb"), read_only=True) as db:
+        assert db.sql("SELECT collector,row_count FROM collection_runs WHERE status='skipped'").fetchall() == [
+            ("schedules", 0),
+        ]
+        assert len(health.lock_skips(db, data)) == 1
+    assert not list(collection_lock.pending_skips(data))

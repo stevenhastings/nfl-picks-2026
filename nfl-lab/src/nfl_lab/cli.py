@@ -8,6 +8,7 @@ import duckdb
 import yaml
 
 from . import health, prediction_cli
+from .collection_lock import pending_skips
 from .collection import COLLECTORS, collect, rebuild_availability
 from .collectors import odds
 from .collectors.common import EASTERN, utc_now
@@ -107,6 +108,8 @@ def _diagnose(parser, project, command, *args):
             connection.execute("SET TimeZone='UTC'")
             return int(command(connection, data_dir, *args) is False)
     except duckdb.Error as error:
+        for _, entry in pending_skips(data_dir):
+            print(f"WARN {entry['ended_at']} {entry['collector']}: {entry['error']}")
         parser.exit(1, f"Could not read lab database: {error}\n")
 
 

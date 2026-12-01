@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from .collection_lock import pending_skips
 from .storage.availability import METHODS
 from .storage.store import CHANGE_ONLY, SCHEMAS, observations_before
 
@@ -53,6 +54,16 @@ def _size(path):
     return sum(file.stat().st_size for file in path.rglob("*") if file.is_file())
 
 
+def lock_skips(db, data_dir):
+    rows = {row[0]: row[1:] for row in db.sql("""
+        SELECT run_id,collector,cast(ended_at AS VARCHAR),error
+        FROM collection_runs WHERE status='skipped'
+    """).fetchall()}
+    for _, entry in pending_skips(data_dir):
+        rows.setdefault(entry["run_id"], (entry["collector"],entry["ended_at"],entry["error"]))
+    return list(rows.values())
+
+
 def status(db, data_dir):
     print("NFL Lab collection status (UTC)")
     print(f"{'dataset':<15} {'latest attempt':<13} {'last successful collection':<29} {'stored rows':>12}  seasons")
@@ -77,6 +88,10 @@ def status(db, data_dir):
     incomplete = db.sql("SELECT count(*) FROM collection_runs WHERE status IN ('running','partial','unavailable')").fetchone()[0]
     gaps = db.sql("SELECT count(*) FROM collection_gaps").fetchone()[0]
     print(f"History: {failed} failed attempt(s), {incomplete} incomplete attempt(s), {gaps} recorded source gap(s)")
+    skipped = lock_skips(db, data_dir)
+    print(f"Lock contention: {len(skipped)} skipped operation(s)")
+    for collector, ended, reason in sorted(skipped, key=lambda row: row[1])[-5:]:
+        print(f"  {ended} {collector}: {reason}")
     print(f"DuckDB: {_size(data_dir / 'lab.duckdb'):,} bytes; raw: {_size(data_dir / 'raw'):,} bytes; logs: {_size(data_dir.parent / 'logs'):,} bytes")
 
 
@@ -196,6 +211,9 @@ def verify(db, data_dir, start_season, end_season):
           OR NOT EXISTS (SELECT 1 FROM schedules s WHERE s.game_id=c.game_id AND s.kickoff=c.as_of)
     """).fetchone()[0])
 
+    skipped = lock_skips(db, data_dir)
+    if skipped:
+        warn(f"{len(skipped)} operation(s) skipped due to lock contention; see nfl-lab status")
     raw_problems, legacy = _verify_snapshots(db, data_dir)
     check("raw Parquet integrity and clean row counts", len(raw_problems))
     for problem in raw_problems:

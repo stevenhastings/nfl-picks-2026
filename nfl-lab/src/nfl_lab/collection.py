@@ -10,8 +10,8 @@ from urllib.error import HTTPError
 from uuid import uuid4
 
 import duckdb
-from filelock import FileLock
 
+from .collection_lock import flush_skips, writer_lock
 from .collectors import (
     coaches, depth_charts, injuries, play_by_play, player_stats, results, rosters,
     schedules, stadiums, team_stats, weather,
@@ -138,9 +138,10 @@ def collect(names, data_dir, *, backoff, ingest_mode="backfill", **context_optio
     if ingest_mode not in {"backfill", "live"}:
         raise ValueError(f"Unknown ingest mode: {ingest_mode}")
     data_dir.mkdir(parents=True, exist_ok=True)
-    with FileLock(str(data_dir / ".collection.lock"), timeout=0):
+    with writer_lock(data_dir, names, ingest_mode):
         with duckdb.connect(str(data_dir / "lab.duckdb")) as connection:
             initialize(connection)
+            flush_skips(connection, data_dir)
             # The lock guarantees that an earlier running attempt has stopped.
             connection.execute("""
                 UPDATE collection_runs SET status='failed', ended_at=?,
@@ -170,9 +171,10 @@ def rebuild_availability(data_dir):
     database = data_dir / "lab.duckdb"
     if not database.is_file():
         raise ValueError("no lab database found; run nfl-lab collect first")
-    with FileLock(str(data_dir / ".collection.lock"), timeout=0):
+    with writer_lock(data_dir, ["rebuild-availability"]):
         with duckdb.connect(str(database)) as connection:
             initialize(connection)
+            flush_skips(connection, data_dir)
             with _transaction(connection):
                 availability.refresh(connection)
                 market.refresh(connection, data_dir)
