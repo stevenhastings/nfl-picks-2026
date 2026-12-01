@@ -2,7 +2,9 @@
 param(
     [string]$TaskPrefix = 'NFL Lab',
     [PSCredential]$Credential,
-    [switch]$OddsOnly
+    [switch]$OddsOnly,
+    [switch]$WakeToRun,
+    [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
@@ -18,13 +20,13 @@ if (-not $Credential) {
     throw 'Unattended tasks require a Windows account credential.'
 }
 
-$Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
+$Settings = New-ScheduledTaskSettingsSet -WakeToRun:$WakeToRun -StartWhenAvailable -MultipleInstances IgnoreNew `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 20)
 
 $Jobs = @(
-    @{ Name = "$TaskPrefix Predictions"; Arguments = '-m nfl_lab.cli predict --due'; Minutes = 5; Offset = 1 },
-    @{ Name = "$TaskPrefix Odds"; Arguments = '-m nfl_lab.cli collect odds'; Minutes = 1; Offset = 1 },
-    @{ Name = "$TaskPrefix Settlement"; Arguments = '-m nfl_lab.cli collect settlement --current-season'; Minutes = 30; Offset = 3 }
+    @{ Name = "$TaskPrefix Predictions"; Arguments = '-m nfl_lab.cli run-job predictions'; Minutes = 5; Offset = 1 },
+    @{ Name = "$TaskPrefix Odds"; Arguments = '-m nfl_lab.cli run-job odds'; Minutes = 1; Offset = 1 },
+    @{ Name = "$TaskPrefix Settlement"; Arguments = '-m nfl_lab.cli run-job settlement'; Minutes = 30; Offset = 3 }
 )
 
 foreach ($Job in $Jobs) {
@@ -33,5 +35,5 @@ foreach ($Job in $Jobs) {
     $Trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes($Job.Offset) `
         -RepetitionInterval (New-TimeSpan -Minutes $Job.Minutes) -RepetitionDuration (New-TimeSpan -Days 3650)
     Register-ScheduledTask -TaskName $Job.Name -Action $Action -Trigger $Trigger -Settings $Settings `
-        -User $Credential.UserName -Password $Credential.GetNetworkCredential().Password -RunLevel Limited
+        -User $Credential.UserName -Password $Credential.GetNetworkCredential().Password -RunLevel Limited -Force:$Force
 }

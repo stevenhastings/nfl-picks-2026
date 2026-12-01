@@ -2,7 +2,9 @@
 param(
     [string]$TaskName = 'NFL Lab Collection',
     [datetime]$At = '06:00',
-    [PSCredential]$Credential
+    [PSCredential]$Credential,
+    [switch]$WakeToRun,
+    [switch]$Force
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,11 +21,11 @@ if (-not $Credential) {
 }
 
 $Action = New-ScheduledTaskAction -Execute $Python -WorkingDirectory $ProjectRoot `
-    -Argument '-m nfl_lab.cli collect all --current-season'
+    -Argument '-m nfl_lab.cli run-job collection'
 $Trigger = New-ScheduledTaskTrigger -Daily -At $At
-$Settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew `
+$Settings = New-ScheduledTaskSettingsSet -WakeToRun:$WakeToRun -StartWhenAvailable -MultipleInstances IgnoreNew `
     -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
 
 Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings `
     -User $Credential.UserName -Password $Credential.GetNetworkCredential().Password `
-    -RunLevel Limited -Description 'Collect and preserve the latest NFL Lab observations.'
+    -RunLevel Limited -Force:$Force -Description 'Collect and preserve the latest NFL Lab observations.'

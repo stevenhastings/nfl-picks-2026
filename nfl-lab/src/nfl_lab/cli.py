@@ -7,7 +7,7 @@ from pathlib import Path
 import duckdb
 import yaml
 
-from . import health, prediction_cli
+from . import brief, health, jobs, operations, prediction_cli
 from .collection_lock import pending_skips
 from .collection import COLLECTORS, collect, rebuild_availability
 from .collectors import odds
@@ -34,10 +34,18 @@ def main(argv=None):
     verify.add_argument("--freeze-week", type=int)
     experiment = subparsers.add_parser("experiment", help="run both 2018–2024 development experiments")
     experiment.add_argument("--panel", type=Path, help="replay from the bounded MLflow panel and sibling metadata")
+    brief_parser = subparsers.add_parser("brief", help="write a point-in-time weekly game brief")
+    brief_parser.add_argument("--week", type=int, required=True, choices=range(1, 23), metavar="N")
+    brief_parser.add_argument("--season", type=int)
+    subparsers.add_parser("health", help="check scheduled jobs and freshness over the last day")
+    job = subparsers.add_parser("run-job", help="run and record a scheduled job")
+    job.add_argument("job", choices=jobs.COMMANDS)
     prediction_cli.add_commands(subparsers)
     args = parser.parse_args(argv)
 
     project = args.root.resolve()
+    if args.command == "run-job":
+        return jobs.run(project, args.job, main)
     if args.command == "experiment":
         try:
             from .research.run import run as experiments
@@ -59,6 +67,8 @@ def main(argv=None):
 
     today = utc_now().astimezone(EASTERN).date()
     current = today.year - (today.month < 9)
+    if args.command == "brief":
+        return _diagnose(parser, project, brief.write, args.season or current, args.week)
     if args.command in prediction_cli.COMMANDS:
         try:
             return prediction_cli.run(args, project, current)
@@ -66,6 +76,8 @@ def main(argv=None):
             parser.exit(1, f"{error}\n")
 
     config = yaml.safe_load((project / "config.yaml").read_text(encoding="utf-8"))
+    if args.command == "health":
+        return _diagnose(parser, project, operations.report, config.get("odds", {}))
     end_season = args.end_season if args.end_season is not None else current
     start_season = args.start_season if args.start_season is not None else config["start_season"]
     if args.command == "collect" and args.current_season:
@@ -119,7 +131,7 @@ def _diagnose(parser, project, command, *args):
         with duckdb.connect(str(database), read_only=True) as connection:
             connection.execute("SET TimeZone='UTC'")
             return int(command(connection, data_dir, *args) is False)
-    except duckdb.Error as error:
+    except (duckdb.Error, ValueError, OSError) as error:
         for _, entry in pending_skips(data_dir):
             print(f"WARN {entry['ended_at']} {entry['collector']}: {entry['error']}")
         parser.exit(1, f"Could not read lab database: {error}\n")

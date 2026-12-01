@@ -161,3 +161,23 @@ Install the optional research dependencies and run the development sweep from th
 The sweep is restricted to 2018–2024 for scoring. The 2015–2017 seasons initialize rating history and early fits. The research command has no 2025 holdout switch. The existing Milestone 2 baseline summary already includes 2025. Milestone 3 did not use those figures or that season's game rows to fit, tune, score, or select candidates.
 
 MLflow stores the exact feature panel, the paired game-level scores, confidence intervals, weekly model parameters, source versions, and experiment dispositions under `data/mlruns/`. Use `nfl-lab experiment --panel PATH` with its logged `feature_panel.csv` and sibling `source_metadata.json` to reproduce the sweep. The generated report is `reports/milestone_3.md`. Rejected candidates are recorded in DuckDB and appended to the RETIRED section of the canonical skill ledger. Report-timestamp and estimated injury policies are scored on identical folds. The gate uses the closing market, with Elo as a diagnostic. Weekly grading can queue a proposed hypothesis from paired closing-market errors. A proposal does not trigger a model test.
+
+## Weekly brief and job health
+
+```powershell
+.\.venv\Scripts\nfl-lab.exe brief --week 13
+.\.venv\Scripts\nfl-lab.exe health
+```
+
+The brief writes `reports/briefs/<season>_week_NN.md` using the current NFL season by default. Use `--season` to select a different one. It follows the skill's market, team strength, QB, availability, situation, and environment layers. EPA/play weights all eligible pass and run plays from up to eight recent completed games equally. A missing pregame quote, starter, injury report, or forecast is labeled UNVERIFIED. No-vig probabilities require both moneylines. Reports remain local.
+
+Health exits with code 1 for missing or late scheduled invocations, failed exits or collection attempts, lock skips, missed final odds pulls, stale refreshes, or insufficient odds credits. It uses recorded task invocation times and allows grace for launch jitter. Re-register existing tasks to collect heartbeats and allow 24 hours for the first complete window. The report uses the rolling credit limits from `config.yaml`. Run it after an active database writer finishes if DuckDB is busy.
+
+To enable **Wake the computer to run this task** and refresh existing task actions, rerun both registration scripts with these switches:
+
+```powershell
+.\scheduler\Register-Collection.ps1 -WakeToRun -Force
+.\scheduler\Register-Predictions.ps1 -WakeToRun -Force
+```
+
+`-WakeToRun` asks Task Scheduler to wake a sleeping PC. Windows must allow wake timers for the active power plan. The tasks permit starting and continuing on battery, but the Windows on-battery wake-timer policy and laptop firmware still control whether wake works. A closed lid can trigger sleep again, and a powered-off machine cannot wake through this setting. Keep the laptop plugged in for reliable kickoff pulls and verify a wake test on the actual machine. Rerun with `-Force` and omit `-WakeToRun` to clear the task setting.
