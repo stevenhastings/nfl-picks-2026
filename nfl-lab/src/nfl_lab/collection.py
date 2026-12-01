@@ -91,7 +91,7 @@ def _collect_one(connection, data_dir, name, context_options, backoff, ingest_mo
                     raise ValueError(f"{name} emitted no snapshots")
 
             with _transaction(connection):
-                count = load_snapshots(connection, name, snapshots, data_dir)
+                count, raw_count = load_snapshots(connection, name, snapshots, data_dir)
                 if name == "rosters":
                     changes = derive(connection, run_id, ingest_mode)
                     LOGGER.info("derived %s roster changes", changes)
@@ -104,10 +104,11 @@ def _collect_one(connection, data_dir, name, context_options, backoff, ingest_mo
                 status = ("partial" if snapshots else "unavailable") if gaps else "succeeded"
                 snapshot_dir = destination.relative_to(data_dir).as_posix() if snapshots else None
                 connection.execute("""
-                    UPDATE collection_runs SET status=?, ended_at=?, row_count=?,
+                    UPDATE collection_runs SET status=?, ended_at=?, row_count=?, raw_row_count=?,
                         snapshot_dir=? WHERE run_id=?
-                """, [status, utc_now(), count, snapshot_dir, run_id])
-            LOGGER.info("%s %s on attempt %s (%s rows, %s source gaps)", name, status, attempt, count, len(gaps))
+                """, [status, utc_now(), count, raw_count, snapshot_dir, run_id])
+            LOGGER.info("%s %s on attempt %s (%s clean rows, %s raw rows, %s source gaps)",
+                        name, status, attempt, count, raw_count, len(gaps))
             return not gaps
         except Exception as error:
             message = f"{type(error).__name__}: {error}"

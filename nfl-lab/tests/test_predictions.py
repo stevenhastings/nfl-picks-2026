@@ -152,3 +152,34 @@ def test_hypothesis_seed_replaces_provisional_definitions_and_preserves_canonica
             SELECT hypothesis_id, status, evidence FROM hypotheses ORDER BY hypothesis_id
         """).fetchall() == [("H-01", "rejected", None), ("H-02", "testing", None), ("H-03", "testing", None)]
         assert "wind" in db.sql("SELECT statement FROM hypotheses WHERE hypothesis_id='H-03'").fetchone()[0]
+
+
+def test_live_settlement_keeps_raw_polls_and_only_appends_changed_clean_content(tmp_path, monkeypatch):
+    from nfl_lab.health import _verify_snapshots, season_counts
+
+    initial = fixture_game(home_score="28", away_score="14")
+    polls = [
+        initial, dict(initial), {**initial, "spread_line": "4"},
+        {**initial, "gametime": "13:05", "home_score": "31", "spread_line": "4"},
+        initial,
+    ]
+    for index, game in enumerate(polls):
+        captured = KICKOFF + timedelta(hours=5, minutes=index * 30)
+        collect(tmp_path, ["schedules", "results"], monkeypatch, captured, game)
+
+    data = tmp_path / "data"
+    with duckdb.connect(str(data / "lab.duckdb")) as db:
+        for dataset in ("schedules", "results"):
+            assert db.execute("""
+                SELECT row_count,raw_row_count FROM collection_runs WHERE collector=?
+                ORDER BY started_at
+            """, [dataset]).fetchall() == [(1, 1), (0, 1), (0, 1), (1, 1), (1, 1)]
+            hashes = db.sql(f"SELECT content_hash FROM {dataset} ORDER BY collected_at").fetchall()
+            assert len(hashes) == 3 and hashes[0] == hashes[2] != hashes[1]
+            assert len(list((data / "raw" / dataset).glob("*/*.parquet"))) == len(polls)
+        assert db.sql("SELECT closing_spread FROM closing_lines ORDER BY collected_at").fetchall() == [
+            (3,), (4,), (4,), (3,),
+        ]
+        assert season_counts(db)["schedules"] == {2023: 1}
+        assert season_counts(db)["results"] == {2023: 1}
+        assert _verify_snapshots(db, data) == ([], 0)
