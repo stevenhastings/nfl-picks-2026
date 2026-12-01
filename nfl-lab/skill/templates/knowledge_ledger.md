@@ -1,6 +1,6 @@
 # NFL Prediction Lab — Knowledge Ledger
 
-Last updated: [date] | Season: [year] | Through week: [N]
+Last updated: 2026-12-01 | Season: [year] | Through week: [N]
 
 ---
 
@@ -13,6 +13,9 @@ Applied in every prediction. Promoted only with 15–20+ games of evidence or so
 | P-02 | Starting QB changes outweigh almost every other single factor. | Starting assumption — track it | – | [date] |
 | P-03 | Efficiency (EPA/play, success rate) predicts future results better than win-loss record. | Starting assumption — track it | – | [date] |
 | P-04 | Records in one-score games and turnover margin tend to regress toward average. | Starting assumption — track it | – | [date] |
+| P-05 | Use about **1.5–2 points** as the starting home-field adjustment in this Elo model. This supersedes the traditional three-point default. Set the home-field term to zero on neutral sites. | Both Elo variants chose under three points in all 151 development folds. The last 2024 fold selected **40 Elo points**, equivalent to **1.54 scoreboard points** under the model’s conversion. The seasonal medians were 2.11 points in 2018–2019 and 1.54 in 2020–2024. The estimate is model-specific and may vary by team, venue, and era. [Milestone 3 fold results](https://github.com/stevenhastings/nfl-picks-2026/blob/98925b4cc1c5c47679206c6b6b82df9e6af66037/nfl-lab/reports/milestone_3.md#elo-and-home-field-advantage) | – | 2026-12-01 |
+
+**P-02 evidence.** The QB-adjusted model improved on home-field-tuned Elo over 1,935 non-tied games. Its Brier score fell **0.00458** (95% CI for change **−0.00653 to −0.00256**) and log loss fell **0.00916** (95% CI **−0.01349 to −0.00462**). It still trailed the closing market by **0.01533** Brier and **0.03544** log loss. The adjustment uses the last verified starter as a proxy and does not establish that all QB changes are more important than other factors. The tested model remains retired. [Milestone 3 comparison](https://github.com/stevenhastings/nfl-picks-2026/blob/98925b4cc1c5c47679206c6b6b82df9e6af66037/nfl-lab/reports/milestone_3.md#elo-and-home-field-advantage)
 
 ---
 
@@ -21,7 +24,6 @@ Ideas under evaluation. Each needs a clear test and a target sample size.
 
 | ID | Hypothesis | How we test it | Games so far | Result so far | Added |
 |---|---|---|---|---|---|
-| H-01 | Home field is worth less than the traditional ~3 points. | Compare home teams' results vs. market spread | 0 | – | [date] |
 | H-02 | Teams on short rest (Thursday games) underperform the spread. | Track TNF results vs. spread | 0 | – | [date] |
 | H-03 | Strong wind (15+ mph) favors the under. | Track totals in windy games | 0 | – | [date] |
 
@@ -66,4 +68,4 @@ Short, dated, current-season notes only. Clear these out at the start of each se
 ---
 
 ## Change log
-- [date]: [what changed and why]
+- 2026-12-01: Promoted H-01 to ACTIVE as P-05 after approval of the Milestone 3 fold evidence. Added the QB-adjusted Elo evidence to P-02.

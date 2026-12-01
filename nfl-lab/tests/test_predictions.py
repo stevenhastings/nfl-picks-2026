@@ -141,14 +141,14 @@ def test_live_market_keeps_closing_quotes_out_of_pregame_inputs(tmp_path, monkey
 def test_hypothesis_seed_replaces_provisional_definitions_and_preserves_canonical_status():
     ledger = SKILL / "templates" / "knowledge_ledger.md"
     with duckdb.connect() as db:
-        assert hypotheses.seed(db, ledger) == ("H-01", "H-02", "H-03")
+        assert hypotheses.seed(db, ledger) == ("H-02", "H-03")
         db.execute("""
             UPDATE hypotheses SET statement='Provisional', seed_source='working descriptions',
                 status='rejected', evidence='Old provisional result' WHERE hypothesis_id='H-03'
         """)
-        db.execute("UPDATE hypotheses SET status='rejected' WHERE hypothesis_id='H-01'")
+        db.execute("UPDATE hypotheses SET status='rejected' WHERE hypothesis_id='H-02'")
         hypotheses.seed(db, ledger)
         assert db.sql("""
             SELECT hypothesis_id, status, evidence FROM hypotheses ORDER BY hypothesis_id
-        """).fetchall() == [("H-01", "rejected", None), ("H-02", "testing", None), ("H-03", "testing", None)]
+        """).fetchall() == [("H-02", "rejected", None), ("H-03", "testing", None)]
         assert "wind" in db.sql("SELECT statement FROM hypotheses WHERE hypothesis_id='H-03'").fetchone()[0]
