@@ -3,7 +3,8 @@
 def refresh(db, data_dir):
     db.execute("""
         CREATE OR REPLACE TEMP TABLE qb_assignments (
-            game_id VARCHAR, team VARCHAR, person VARCHAR, display_name VARCHAR, run_id VARCHAR
+            game_id VARCHAR, team VARCHAR, person VARCHAR, display_name VARCHAR, run_id VARCHAR,
+            source VARCHAR, collected_at TIMESTAMPTZ, published_at TIMESTAMPTZ
         )
     """)
     raw_runs = db.sql("""
@@ -12,13 +13,14 @@ def refresh(db, data_dir):
     """).fetchall()
     for directory, in raw_runs:
         for snapshot in sorted((data_dir / directory).glob("*.parquet")):
-            db.execute("""
+            published = "published_at" if "published_at" in db.read_parquet(str(snapshot)).columns else "NULL"
+            db.execute(f"""
                 INSERT INTO qb_assignments
                 SELECT payload->>'game_id', payload->>'home_team', nullif(payload->>'home_qb_id',''),
-                    nullif(payload->>'home_qb_name',''), run_id FROM read_parquet(?)
+                    nullif(payload->>'home_qb_name',''), run_id, source, collected_at, {published} FROM read_parquet(?)
                 UNION ALL
                 SELECT payload->>'game_id', payload->>'away_team', nullif(payload->>'away_qb_id',''),
-                    nullif(payload->>'away_qb_name',''), run_id FROM read_parquet(?)
+                    nullif(payload->>'away_qb_name',''), run_id, source, collected_at, {published} FROM read_parquet(?)
             """, [str(snapshot), str(snapshot)])
     db.execute("""
         INSERT INTO roster_changes (
@@ -27,11 +29,11 @@ def refresh(db, data_dir):
             previous_person_name, current_person_name
         )
         WITH assignments AS (
-            SELECT q.game_id, q.team, q.person, q.display_name, s.run_id, s.source,
-                s.collected_at, s.published_at, s.ingest_mode,
-                CASE WHEN s.ingest_mode='backfill' AND g.complete_at <= s.collected_at
-                     THEN g.complete_at ELSE s.collected_at END AS as_of, 'starting_qb' AS kind
-            FROM qb_assignments q JOIN schedules s USING (game_id, run_id) JOIN availability_games g USING (game_id)
+            SELECT q.game_id, q.team, q.person, q.display_name, q.run_id, q.source,
+                q.collected_at, q.published_at, r.ingest_mode,
+                CASE WHEN r.ingest_mode='backfill' AND g.complete_at <= q.collected_at
+                     THEN g.complete_at ELSE q.collected_at END AS as_of, 'starting_qb' AS kind
+            FROM qb_assignments q JOIN collection_runs r USING (run_id) JOIN availability_games g USING (game_id)
             UNION ALL
             SELECT game_id, team, nullif(trim(coach),''), nullif(trim(coach),''), run_id, source,
                 collected_at, published_at, ingest_mode, as_of, 'head_coach'

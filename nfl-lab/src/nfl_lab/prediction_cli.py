@@ -4,7 +4,7 @@ from datetime import datetime
 from pathlib import Path
 
 import duckdb
-from filelock import FileLock
+from .collection_lock import flush_skips, writer_lock
 
 from . import backtest, export, grading, hypotheses, predict
 from .collection import _transaction
@@ -69,9 +69,10 @@ def run(args, project, current_season):
             print(export.write_log(db, project, template=args.template, output=args.output))
         return 0
 
-    with FileLock(str(data / ".collection.lock"), timeout=45):
+    with writer_lock(data, [args.command]):
         with duckdb.connect(str(database)) as db:
             initialize(db)
+            flush_skips(db, data)
             with _transaction(db):
                 if args.command == "predict":
                     if args.week is None and not args.due:

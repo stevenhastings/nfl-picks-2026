@@ -2,8 +2,9 @@
 
 from pathlib import Path
 
+from .collection_lock import pending_skips
 from .storage.availability import METHODS
-from .storage.store import SCHEMAS, observations_before
+from .storage.store import CHANGE_ONLY, SCHEMAS, observations_before
 
 SEASON_EXPR = {dataset: "season" for dataset in SCHEMAS}
 SEASON_EXPR["weather"] = "try_cast(left(game_id, 4) AS INTEGER)"
@@ -15,6 +16,13 @@ def season_counts(db):
     """Count the newest observation batch for each dataset and season."""
     counts = {}
     for dataset, season_column in SEASON_EXPR.items():
+        if dataset in CHANGE_ONLY:
+            counts[dataset] = dict(db.sql(f"""
+                SELECT d.season,count(DISTINCT d.game_id)
+                FROM {dataset} d JOIN collection_runs r USING (run_id)
+                WHERE r.status IN ('succeeded','partial') GROUP BY d.season
+            """).fetchall())
+            continue
         source = "rosters" if dataset == "roster_changes" else dataset
         counts[dataset] = dict(db.execute(f"""
             WITH batches AS (
@@ -46,6 +54,16 @@ def _size(path):
     return sum(file.stat().st_size for file in path.rglob("*") if file.is_file())
 
 
+def lock_skips(db, data_dir):
+    rows = {row[0]: row[1:] for row in db.sql("""
+        SELECT run_id,collector,cast(ended_at AS VARCHAR),error
+        FROM collection_runs WHERE status='skipped'
+    """).fetchall()}
+    for _, entry in pending_skips(data_dir):
+        rows.setdefault(entry["run_id"], (entry["collector"],entry["ended_at"],entry["error"]))
+    return list(rows.values())
+
+
 def status(db, data_dir):
     print("NFL Lab collection status (UTC)")
     print(f"{'dataset':<15} {'latest attempt':<13} {'last successful collection':<29} {'stored rows':>12}  seasons")
@@ -70,6 +88,10 @@ def status(db, data_dir):
     incomplete = db.sql("SELECT count(*) FROM collection_runs WHERE status IN ('running','partial','unavailable')").fetchone()[0]
     gaps = db.sql("SELECT count(*) FROM collection_gaps").fetchone()[0]
     print(f"History: {failed} failed attempt(s), {incomplete} incomplete attempt(s), {gaps} recorded source gap(s)")
+    skipped = lock_skips(db, data_dir)
+    print(f"Lock contention: {len(skipped)} skipped operation(s)")
+    for collector, ended, reason in sorted(skipped, key=lambda row: row[1])[-5:]:
+        print(f"  {ended} {collector}: {reason}")
     print(f"DuckDB: {_size(data_dir / 'lab.duckdb'):,} bytes; raw: {_size(data_dir / 'raw'):,} bytes; logs: {_size(data_dir.parent / 'logs'):,} bytes")
 
 
@@ -183,11 +205,15 @@ def verify(db, data_dir, start_season, end_season):
             warn(f"{dataset}: {unidentified:,} source rows without a stable player ID")
 
     check("closing market is separate and timestamped at kickoff", db.sql("""
-        SELECT count(*) FROM closing_lines c LEFT JOIN schedules s USING (game_id,run_id)
-        WHERE s.game_id IS NULL OR c.as_of IS DISTINCT FROM s.kickoff OR c.as_of > c.collected_at
-          OR c.as_of_method <> 'kickoff'
+        SELECT count(*) FROM closing_lines c LEFT JOIN collection_runs r USING (run_id)
+        WHERE r.collector IS DISTINCT FROM 'schedules' OR r.status NOT IN ('succeeded','partial')
+          OR c.as_of > c.collected_at OR c.as_of_method <> 'kickoff'
+          OR NOT EXISTS (SELECT 1 FROM schedules s WHERE s.game_id=c.game_id AND s.kickoff=c.as_of)
     """).fetchone()[0])
 
+    skipped = lock_skips(db, data_dir)
+    if skipped:
+        warn(f"{len(skipped)} operation(s) skipped due to lock contention; see nfl-lab status")
     raw_problems, legacy = _verify_snapshots(db, data_dir)
     check("raw Parquet integrity and clean row counts", len(raw_problems))
     for problem in raw_problems:
@@ -213,11 +239,14 @@ def verify(db, data_dir, start_season, end_season):
 def _verify_snapshots(db, data_dir: Path):
     problems = []
     legacy = 0
-    runs = db.sql("""
-        SELECT run_id, collector, row_count, snapshot_dir, start_season, ingest_mode
+    # Read-only diagnostics also support databases predating the separate raw count.
+    columns = {row[0] for row in db.sql("DESCRIBE collection_runs").fetchall()}
+    logged_raw = "coalesce(raw_row_count,row_count)" if "raw_row_count" in columns else "row_count"
+    runs = db.sql(f"""
+        SELECT run_id, collector, row_count, snapshot_dir, start_season, ingest_mode, {logged_raw}
         FROM collection_runs WHERE status IN ('succeeded','partial')
     """).fetchall()
-    for run_id, collector, expected_count, directory, start_season, mode in runs:
+    for run_id, collector, expected_count, directory, start_season, mode, expected_raw in runs:
         snapshots = sorted((data_dir / directory).glob("*.parquet")) if directory else []
         if not snapshots:
             problems.append(f"{collector}/{run_id}: no raw files")
@@ -247,8 +276,11 @@ def _verify_snapshots(db, data_dir: Path):
                 if invalid:
                     problems.append(f"{snapshot.name} ({run_id}): {invalid} invalid provenance rows")
             clean_count = db.execute(f"SELECT count(*) FROM {collector} WHERE run_id=?", [run_id]).fetchone()[0]
-            if not raw_count == clean_count == expected_count:
-                problems.append(f"{collector}/{run_id}: raw={raw_count}, clean={clean_count}, logged={expected_count}")
+            change_only = collector in CHANGE_ONLY and mode == "live"
+            if (raw_count != expected_raw or clean_count != expected_count or clean_count > raw_count
+                    or (not change_only and clean_count != raw_count)):
+                problems.append(f"{collector}/{run_id}: raw={raw_count}/{expected_raw}, "
+                                f"clean={clean_count}/{expected_count} (actual/logged)")
         except Exception as error:
             problems.append(f"{collector}/{run_id}: {error}")
     return problems, legacy

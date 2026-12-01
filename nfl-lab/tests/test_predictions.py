@@ -152,3 +152,64 @@ def test_hypothesis_seed_replaces_provisional_definitions_and_preserves_canonica
             SELECT hypothesis_id, status, evidence FROM hypotheses ORDER BY hypothesis_id
         """).fetchall() == [("H-02", "rejected", None), ("H-03", "testing", None)]
         assert "wind" in db.sql("SELECT statement FROM hypotheses WHERE hypothesis_id='H-03'").fetchone()[0]
+
+
+def test_live_settlement_keeps_raw_polls_and_only_appends_changed_clean_content(tmp_path, monkeypatch):
+    from nfl_lab.health import _verify_snapshots, season_counts
+
+    initial = fixture_game(home_score="28", away_score="14")
+    polls = [
+        initial, dict(initial), {**initial, "spread_line": "4"},
+        {**initial, "gametime": "13:05", "home_score": "31", "spread_line": "4"},
+        initial,
+    ]
+    for index, game in enumerate(polls):
+        captured = KICKOFF + timedelta(hours=5, minutes=index * 30)
+        collect(tmp_path, ["schedules", "results"], monkeypatch, captured, game)
+
+    data = tmp_path / "data"
+    with duckdb.connect(str(data / "lab.duckdb")) as db:
+        for dataset in ("schedules", "results"):
+            assert db.execute("""
+                SELECT row_count,raw_row_count FROM collection_runs WHERE collector=?
+                ORDER BY started_at
+            """, [dataset]).fetchall() == [(1, 1), (0, 1), (0, 1), (1, 1), (1, 1)]
+            hashes = db.sql(f"SELECT content_hash FROM {dataset} ORDER BY collected_at").fetchall()
+            assert len(hashes) == 3 and hashes[0] == hashes[2] != hashes[1]
+            assert len(list((data / "raw" / dataset).glob("*/*.parquet"))) == len(polls)
+        assert db.sql("SELECT closing_spread FROM closing_lines ORDER BY collected_at").fetchall() == [
+            (3,), (4,), (4,), (3,),
+        ]
+        assert season_counts(db)["schedules"] == {2023: 1}
+        assert season_counts(db)["results"] == {2023: 1}
+        assert _verify_snapshots(db, data) == ([], 0)
+
+
+def test_lock_contention_waits_and_persists_skip_for_diagnostics(tmp_path, monkeypatch, capsys):
+    from time import monotonic
+
+    from filelock import FileLock, Timeout
+
+    from nfl_lab import collection_lock, health
+
+    captured = KICKOFF - timedelta(days=1)
+    collect(tmp_path, ["schedules"], monkeypatch, captured, fixture_game())
+    data = tmp_path / "data"
+    monkeypatch.setattr(collection_lock, "WAIT_SECONDS", 0.1)
+    with FileLock(str(data / ".collection.lock")):
+        start = monotonic()
+        with pytest.raises(Timeout):
+            collect(tmp_path, ["schedules"], monkeypatch, captured, fixture_game())
+        assert monotonic() - start >= 0.1
+        with duckdb.connect(str(data / "lab.duckdb"), read_only=True) as db:
+            health.status(db, data)
+            assert "1 skipped operation" in capsys.readouterr().out
+            health.verify(db, data, 2023, 2023)
+            assert "skipped due to lock contention" in capsys.readouterr().out
+    collect(tmp_path, ["schedules"], monkeypatch, captured, fixture_game())
+    with duckdb.connect(str(data / "lab.duckdb"), read_only=True) as db:
+        assert db.sql("SELECT collector,row_count FROM collection_runs WHERE status='skipped'").fetchall() == [
+            ("schedules", 0),
+        ]
+        assert len(health.lock_skips(db, data)) == 1
+    assert not list(collection_lock.pending_skips(data))

@@ -10,6 +10,7 @@ from nfl_lab.prediction_store import initialize as initialize_predictions
 
 from . import market, roster_changes, seasonal
 
+CHANGE_ONLY = {"schedules", "results"}
 METADATA = "run_id, source, collected_at, published_at, ingest_mode, as_of"
 SCHEMAS = {
     "schedules": """game_id VARCHAR NOT NULL, season INTEGER NOT NULL, week INTEGER NOT NULL,
@@ -34,10 +35,7 @@ GAME_ID = "nullif(payload->>'game_id', '')"
 SEASON = "cast(payload->>'season' AS INTEGER)"
 PROJECTIONS = {
     "schedules": f"""{GAME_ID}, {SEASON}, cast(payload->>'week' AS INTEGER), payload->>'game_type',
-        CASE WHEN nullif(payload->>'gametime', '') IS NOT NULL THEN
-          timezone('America/New_York',
-                   cast((payload->>'gameday') || ' ' || (payload->>'gametime') AS TIMESTAMP))
-        END,
+        {market.KICKOFF},
         payload->>'home_team', payload->>'away_team',
         CASE WHEN lower(payload->>'stadium') LIKE '%tottenham%' THEN 'LON02'
              ELSE nullif(payload->>'stadium_id', '') END,
@@ -101,6 +99,9 @@ def initialize(connection):
     _migrate_provenance(connection, "collection_runs", "started_at")
     for column in ("start_season", "end_season"):
         connection.execute(f"ALTER TABLE collection_runs ADD COLUMN IF NOT EXISTS {column} INTEGER")
+    connection.execute("ALTER TABLE collection_runs ADD COLUMN IF NOT EXISTS raw_row_count BIGINT")
+    for table in sorted(CHANGE_ONLY):
+        connection.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS content_hash VARCHAR")
     for dataset in SCHEMAS:
         _migrate_provenance(connection, dataset, "collected_at")
 
@@ -174,25 +175,47 @@ def write_snapshot(connection, batch: Records, run_id: str, destination: Path,
 
 
 def load_snapshots(connection, collector, snapshots, data_dir):
-    count = 0
+    count = raw_count = 0
+    fields = [field.strip().split()[0] for field in SCHEMAS[collector].split(",")]
+    field_list = ", ".join(fields)
+    columns = f"{field_list}, {METADATA}, as_of_method"
     for snapshot in snapshots:
+        raw_count += connection.execute("SELECT count(*) FROM read_parquet(?)", [str(snapshot)]).fetchone()[0]
         params = [str(snapshot)]
         if collector == "play_by_play":
             params.insert(0, snapshot.relative_to(data_dir).as_posix())
         if collector in seasonal.SCHEMAS:
-            columns = connection.read_parquet(str(snapshot)).columns
-            projection = seasonal.projection(collector, columns)
+            snapshot_columns = connection.read_parquet(str(snapshot)).columns
+            projection = seasonal.projection(collector, snapshot_columns)
         else:
             projection = PROJECTIONS[collector]
-        count += connection.execute(f"""
-            INSERT INTO {collector}
-                ({", ".join(field.strip().split()[0] for field in SCHEMAS[collector].split(","))}, {METADATA}, as_of_method)
+        projected = f"""
             SELECT {projection}, {METADATA},
                 CASE WHEN ingest_mode='live' THEN 'live_collection'
                      WHEN as_of < collected_at THEN 'source_publication' ELSE 'collection_time' END
             FROM read_parquet(?)
+        """
+        if collector not in CHANGE_ONLY:
+            count += connection.execute(f"INSERT INTO {collector} ({columns}) {projected}", params).fetchone()[0]
+            continue
+
+        # Hash normalized clean content, keeping run metadata and raw-only fields out.
+        previous_fields = ", ".join(f"s.{field}" for field in fields)
+        count += connection.execute(f"""
+            INSERT INTO {collector} ({columns}, content_hash)
+            WITH projected({columns}) AS ({projected}),
+            incoming AS (
+                SELECT *, sha256(to_json(row({field_list}))) AS content_hash FROM projected
+                QUALIFY ingest_mode <> 'live' OR row_number() OVER (PARTITION BY game_id,content_hash ORDER BY collected_at DESC)=1
+            ), latest AS (
+                SELECT s.game_id,coalesce(s.content_hash,sha256(to_json(row({previous_fields})))) AS content_hash
+                FROM {collector} s SEMI JOIN incoming i USING (game_id)
+                QUALIFY row_number() OVER (PARTITION BY s.game_id ORDER BY s.collected_at DESC,s.run_id DESC)=1
+            )
+            SELECT i.* FROM incoming i LEFT JOIN latest l USING (game_id)
+            WHERE i.ingest_mode <> 'live' OR i.content_hash IS DISTINCT FROM l.content_hash
         """, params).fetchone()[0]
-    return count
+    return count, raw_count
 
 
 def observations_before(connection, collector, frozen_at):
