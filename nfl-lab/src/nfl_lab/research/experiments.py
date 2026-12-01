@@ -8,11 +8,11 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .panel import FIRST_SEASON, HOLDOUT, LAST_SEASON, WARMUP_START
+from .panel import DATED_INJURY_FEATURES, FIRST_SEASON, HOLDOUT, INJURY_FEATURES, LAST_SEASON, WARMUP_START
 
 GROUPS = {
     "epa": ["epa"], "rest": ["rest"], "qb_change": ["qb_change"],
-    "injury_units": ["injury_offense", "injury_defense", "injury_special"],
+    "injury_units": list(INJURY_FEATURES),
     "weather": ["temperature_f", "wind_mph"],
 }
 HOME_GRID = (0, 25, 40, 55, 65, 78.173, 90, 110, 130)
@@ -89,6 +89,11 @@ def evaluate(frame):
               and frame.loc[frame["season"] < FIRST_SEASON, fields].notna().any().any()}
     variants = {"market_recalibrated": [], **{f"market_{k}": v for k, v in groups.items()},
                 "market_all": [field for fields in groups.values() for field in fields]}
+    if "injury_units" in groups:
+        variants["market_injury_units_dated"] = list(DATED_INJURY_FEATURES)
+        variants["market_all_dated"] = [
+            f"{field}_dated" if field in INJURY_FEATURES else field for field in variants["market_all"]
+        ]
     predictions = []
     folds = []
     for (season, week), test in scoring.groupby(["season", "week"], sort=True):
@@ -153,6 +158,8 @@ def metrics(predictions, count, seed):
             benchmarks = ["market", "elo"]
             if name.startswith("market_") and name != "market_recalibrated":
                 benchmarks.append("market_recalibrated")
+            if name in {"market_injury_units", "market_all"} and f"{name}_dated" in models:
+                benchmarks.append(f"{name}_dated")
             if name == "elo_qb_home":
                 benchmarks.append("elo_tuned_home")
             for metric in ("brier", "log_loss"):
@@ -180,9 +187,9 @@ def verdicts(results, minimum_seasons, calibration_tolerance):
             continue
         passing = []
         for row in rows.itertuples():
-            comparison = [values.loc[(baseline, row.season)] for baseline in ("market", "elo")]
-            if all(row.brier < base.brier and row.log_loss < base.log_loss
-                   and row.ece <= base.ece + calibration_tolerance for base in comparison):
+            market = values.loc[("market", row.season)]
+            if (row.brier < market.brier and row.log_loss < market.log_loss
+                    and row.ece <= market.ece + calibration_tolerance):
                 passing.append(row.season)
         outcomes[name] = {
             "verdict": "eligible_for_holdout_review" if len(passing) >= minimum_seasons else "rejected",

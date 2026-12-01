@@ -32,7 +32,7 @@ def render(frame, results, folds, outcomes, run_id, metadata, seed_source, setti
         f"The 2025 season was sealed. Each candidate used the same {count:,} non-tied games in 2018–2024.",
         "", f"The lowest-loss candidate was `{winner}`, with a log-loss change of "
         f"{_interval(pooled.loc[winner], 'log_loss', 'market')} versus the closing market.",
-        "", f"## Market-first comparison", "",
+        "", "## Market-first comparison", "",
         "Differences are candidate minus benchmark. Negative favors the candidate. Brackets contain "
         "pointwise 95% paired week-block bootstrap intervals. These developmental intervals are "
         "unadjusted for testing multiple variants.", "",
@@ -58,6 +58,24 @@ def render(frame, results, folds, outcomes, run_id, metadata, seed_source, setti
                    f"{_interval(row, 'brier', 'market_recalibrated')} | {_interval(row, 'log_loss', 'market_recalibrated')}")
         lines.append(f"| {row.season} | {row.model} | {row.games} | {_interval(row, 'brier', 'market')} "
                      f"| {_interval(row, 'log_loss', 'market')} | {control} |")
+
+    lines.extend([
+        "", "## Estimated injury date sensitivity", "",
+        "The `_dated` runs exclude estimated injury records before selecting the latest visible revision. "
+        "Both policies use identical games and cutoffs. The table compares allowing estimates with excluding them.",
+        "", "| Season | Estimated reports selected | Games with a selected estimate | Model | Δ Brier [95% CI] | Δ log loss [95% CI] |",
+        "|---|---:|---:|---|---|---|",
+    ])
+    tested = frame[frame["season"].between(2018, 2024) & frame["target"].notna()]
+    for season, games in [*tested.groupby("season", sort=True), ("all", tested)]:
+        estimates = games["estimated_injury_reports"]
+        for variant in ("market_injury_units", "market_all"):
+            if f"{variant}_dated" not in pooled.index:
+                continue
+            row = results[(results["season"] == str(season)) & (results["model"] == variant)].iloc[0]
+            lines.append(f"| {season} | {estimates.sum():,} | {(estimates > 0).sum():,} | {variant} | "
+                         f"{_interval(row, 'brier', f'{variant}_dated')} | "
+                         f"{_interval(row, 'log_loss', f'{variant}_dated')} |")
 
     elo_folds = pd.DataFrame([row for row in folds if row["model"].startswith("elo_")])
     lines.extend([
@@ -92,10 +110,12 @@ def render(frame, results, folds, outcomes, run_id, metadata, seed_source, setti
     ])
     for name, available, games in _coverage(frame):
         lines.append(f"| {name} | {available:,} | {games:,} |")
+    weather_note = ("No eligible forecast was present, so the weather variant is unassessable."
+                    if not metadata["weather_forecasts_at_freeze"] else
+                    f"The scoped dataset contains {metadata['weather_forecasts_at_freeze']} eligible forecasts.")
     lines.extend([
         "", "Weather requires a same-game pre-freeze forecast at an outdoor or open-roof venue. "
-        "The stored postgame weather readings were excluded. No eligible forecast was present, "
-        "so the weather variant is unassessable.",
+        f"The stored postgame weather readings were excluded. {weather_note}",
         "", "EPA is net offensive minus allowed EPA per pass/rush play over up to eight earlier games. "
         "Rest is days since the last completed game, capped at 21 days. The QB-change feature reflects a "
         "confirmed change across the two most recent completed games. The current game's archived starter "
@@ -108,13 +128,13 @@ def render(frame, results, folds, outcomes, run_id, metadata, seed_source, setti
         f"- Latest scoped source capture `{metadata['latest_source_capture_utc']}`. "
         "2015–2017 initialize rating history and the first training fold. Scoring and model selection on "
         "out-of-sample predictions use 2018–2024 only.",
-        f"- The gate requires lower Brier and log loss and no worse ten-bin ECE than each baseline in at least "
+        f"- The gate requires lower Brier and log loss and no worse ten-bin ECE than the closing market in at least "
         f"{settings['minimum_passing_seasons']} scored seasons. "
-        f"Intervals use {settings['bootstrap_samples']:,} draws with seed {settings['bootstrap_seed']}.",
+        f"Elo provides a diagnostic comparison. Intervals use {settings['bootstrap_samples']:,} draws with seed {settings['bootstrap_seed']}.",
         "- The logistic models are at-close benchmarks. Market log-odds come from the closing line "
         "at kickoff. Target features use data available two hours before each game, ratings and fitting "
         "are frozen before the first game of the week, and testing is chronological. "
         "Historical availability and injury timestamps are partly estimated from archived records.",
-        f"- Hypothesis seed source: {seed_source}. H-02 and H-03 use working descriptions when the ledger is unavailable.",
+        f"- Hypotheses were seeded from {seed_source}. The canonical hypotheses stay in TESTING. Candidate dispositions are recorded separately in RETIRED.",
     ])
     return "\n".join(lines) + "\n"

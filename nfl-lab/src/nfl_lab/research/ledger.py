@@ -1,49 +1,17 @@
-"""Store hypotheses and append immutable experiment dispositions."""
+"""Store model dispositions without conflating them with the ledger hypotheses."""
 
 import json
 import re
 
 from ..collectors.common import utc_now
-
-WORKING = {
-    "H-01": ("Home-field advantage is worth less than three points.",
-             "Tune the Elo home-field term on earlier weeks."),
-    "H-02": ("Pregame features add predictive signal beyond the closing market.",
-             "Fit market-logit logistic regression with isolated feature groups."),
-    "H-03": ("A starting-quarterback adjustment improves Elo.",
-             "Tune a shrunk, lagged QB correction alongside the home-field term."),
-}
-
-
-def _testing_entries(path):
-    if not path:
-        return {}
-    lines = path.read_text(encoding="utf-8-sig").splitlines()
-    in_testing = False
-    level = 0
-    records = {}
-    for line in lines:
-        heading = re.match(r"^(#+)\s+(.+)", line)
-        if heading:
-            new_level, title = len(heading[1]), heading[2]
-            if re.match(r"^testing\b", title.strip("* ").lower()):
-                level, in_testing = new_level, True
-                continue
-            if in_testing and new_level <= level:
-                break
-        if not in_testing:
-            continue
-        entry = re.match(r"^[\s|#*\-]*\b(H-\d+)\b\s*[*| :–—.\-]*(.*)", line)
-        if entry and entry[2].strip():
-            parts = [part.strip(" *") for part in entry[2].strip("| ").split("|") if part.strip(" *")]
-            if parts:
-                records[entry[1]] = (parts[0], parts[1] if len(parts) > 1 else "")
-    return records
+from ..hypotheses import seed
 
 
 def find_ledger(project):
-    return next((root / "templates" / "knowledge_ledger.md" for root in (project / "skill", project.parent / "skill")
-                 if (root / "templates" / "knowledge_ledger.md").is_file()), None)
+    path = project / "skill" / "templates" / "knowledge_ledger.md"
+    if not path.is_file():
+        raise ValueError("The canonical skill knowledge ledger is required for this experiment.")
+    return path
 
 
 def initialize(db):
@@ -60,20 +28,10 @@ def initialize(db):
     """)
 
 
-def record(db, project, run_id, outcomes, result_metrics, recorded_at=None):
-    now = recorded_at or utc_now()
-    ledger = find_ledger(project)
-    entries = _testing_entries(ledger)
-    source = "skill TESTING" if entries else "working descriptions"
-    entries = entries or WORKING
+def record(db, skill_ledger, run_id, outcomes, result_metrics, folds):
+    now = utc_now()
+    seed(db, skill_ledger)
     initialize(db)
-    for key, (statement, change) in entries.items():
-        db.execute("""
-            INSERT INTO hypotheses VALUES (?, ?, ?, ?, 'proposed', NULL, ?, ?)
-            ON CONFLICT (hypothesis_id) DO UPDATE SET
-                statement=excluded.statement, change_spec=excluded.change_spec, seed_source=excluded.seed_source
-        """, [key, statement, change, source, now, now])
-
     for name, decision in outcomes.items():
         relevant = result_metrics[result_metrics["model"] == name]
         evidence = json.dumps({
@@ -82,36 +40,41 @@ def record(db, project, run_id, outcomes, result_metrics, recorded_at=None):
         db.execute("INSERT INTO research_results VALUES (?, ?, ?, ?, ?)", [
             run_id, name, decision["verdict"], evidence, now,
         ])
-    # The missing v2.0 text leaves H-02 and H-03 provisional. Do not assign
-    # experiment verdicts to potentially different originals if the skill appears.
-    mapping = {"H-01": ["elo_tuned_home"]}
-    if source == "working descriptions":
-        mapping.update({"H-02": [name for name in outcomes if name.startswith("market_")],
-                        "H-03": ["elo_qb_home"]})
-    for key, models in mapping.items():
-        relevant = {name: outcomes[name] for name in models}
-        status = "testing" if key == "H-02" and any(
-            result["verdict"] == "unassessable" for result in relevant.values()
-        ) else "rejected" if all(result["verdict"] == "rejected" for result in relevant.values()) else "testing"
-        db.execute("""
-            UPDATE hypotheses SET status=?, evidence=?, updated_at=?
-            WHERE hypothesis_id=? AND status IN ('proposed','testing','rejected')
-        """, [status, json.dumps({"run_id": run_id, "verdicts": relevant}), now, key])
-    return source
+    last = next(row for row in reversed(folds) if row["model"] == "elo_qb_home")
+    db.execute("""
+        UPDATE hypotheses SET evidence=?, updated_at=?
+        WHERE hypothesis_id='H-01' AND status='testing'
+    """, [json.dumps({"mlflow_run": run_id, "last_home_field_points": last["home_points"],
+                       "last_home_field_elo": last["home_elo"], "holdout_used": False}), now])
 
 
-def append_rejections(project, run_id, outcomes, metrics):
-    file = project / "reports" / "research_rejections.md"
-    if not file.exists():
-        file.write_text("# Rejected research candidates\n", encoding="utf-8")
+def append_rejections(skill_ledger, run_id, outcomes, metrics):
+    text = skill_ledger.read_text(encoding="utf-8")
+    retired = re.search(r"(?m)^## RETIRED\b[^\n]*\n", text)
+    if retired is None:
+        raise ValueError("Skill knowledge ledger is missing its RETIRED section.")
+    next_section = re.search(r"(?m)^## ", text[retired.end():])
+    end = retired.end() + next_section.start() if next_section else len(text)
+    section = text[retired.end():end]
+    if run_id in section:
+        return
+    table = list(re.finditer(r"(?m)^\|[^\n]*\|\n", section))
+    if not table:
+        raise ValueError("Skill knowledge ledger is missing its RETIRED table.")
     pooled = metrics[metrics["season"] == "all"].set_index("model")
-    lines = ["", f"## MLflow run `{run_id}`", "", "| Candidate | Δ Brier vs market | Δ log loss vs market | Qualifying seasons |",
-             "|---|---:|---:|---|"]
-    for model, verdict in outcomes.items():
+    date = utc_now().date().isoformat()
+    rows = []
+    for number, (model, verdict) in enumerate(sorted(outcomes.items()), 1):
         if verdict["verdict"] != "rejected":
             continue
         row = pooled.loc[model]
-        seasons = ", ".join(verdict["qualifying_seasons"]) or "None"
-        lines.append(f"| {model} | {row.brier_vs_market:+.5f} | {row.log_loss_vs_market:+.5f} | {seasons} |")
-    with file.open("a", encoding="utf-8") as output:
-        output.write("\n".join(lines) + "\n")
+        seasons = ", ".join(verdict["qualifying_seasons"]) or "none"
+        rows.append(
+            f"| M3-{run_id[:8]}-{number:02d} | `{model}` candidate | Missed the closing-market gate "
+            f"(qualifying seasons: {seasons}). | {int(row.games):,} games, 2018–2024. "
+            f"Δ Brier {row.brier_vs_market:+.5f}; Δ log loss {row.log_loss_vs_market:+.5f}. "
+            f"[Season results](../../reports/milestone_3.md). MLflow `{run_id}`. | {date} |\n"
+        )
+    insert_at = retired.end() + table[-1].end()
+    if rows:
+        skill_ledger.write_text(text[:insert_at] + "".join(rows) + text[insert_at:], encoding="utf-8")

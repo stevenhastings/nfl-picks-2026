@@ -12,7 +12,7 @@ WARMUP_START = 2015
 FIRST_SEASON = 2018
 LAST_SEASON = 2024
 HOLDOUT = 2025
-AVAILABILITY = "greatest(as_of,published_at)"
+AVAILABILITY = "greatest(as_of,published_at,CASE WHEN ingest_mode='live' THEN collected_at END)"
 
 
 def _bounded_rows(db, table, columns, where="", latest=""):
@@ -119,19 +119,24 @@ UNITS = {
 UNIT_NAMES = ("offense", "defense", "special")
 
 
-def injured_units(rows, cutoff):
+def _visible_injuries(rows, cutoff, include_estimated):
     latest = {}
     for row in rows:
-        if row["available"] >= cutoff or not (row["player_id"] or row["player_name"]):
+        if (row["available"] >= cutoff or not (row["player_id"] or row["player_name"])
+                or (not include_estimated and row.get("as_of_method") == "estimated")):
             continue
         identity = row["player_id"] or row["player_name"]
         order = (row["available"], row["collected_at"], row["run_id"])
         if identity not in latest or order > latest[identity][0]:
             latest[identity] = order, row
-    if not latest:
+    return [row for _, row in latest.values()]
+
+
+def _injury_counts(visible):
+    if not visible:
         return (None, None, None)
     counts = dict.fromkeys(UNIT_NAMES, 0)
-    for _, row in latest.values():
+    for row in visible:
         unit = UNITS.get((row["position"] or "").strip().upper())
         status = (row["report_status"] or "").strip().lower()
         practice = (row["practice_status"] or "").strip().lower()
@@ -140,6 +145,10 @@ def injured_units(rows, cutoff):
         }):
             counts[unit] += 1
     return tuple(counts[unit] for unit in UNIT_NAMES)
+
+
+def injured_units(rows, cutoff, *, include_estimated=True):
+    return _injury_counts(_visible_injuries(rows, cutoff, include_estimated))
 
 
 def _weather(db, games):
@@ -203,11 +212,17 @@ def _team_features(game, team, previous, qbs, plays, injuries):
     qb_change = int(history_qbs[-1] != history_qbs[-2]) if len(history_qbs) == 2 and all(history_qbs) else None
     qb_prior = qbs.get(past[-1][2], []) if past else []
     net_epa = _diff(_epa_average(past, cutoff, team, "off", plays), _epa_average(past, cutoff, team, "def", plays))
-    return (net_epa, rest, qb_change, *injured_units(injuries[(game["season"], game["week"], team)], cutoff),
-            sum(qb_prior) / (len(qb_prior) + 12))
+    rows = injuries[(game["season"], game["week"], team)]
+    visible = _visible_injuries(rows, cutoff, True)
+    values = (net_epa, rest, qb_change, *_injury_counts(visible),
+              *injured_units(rows, cutoff, include_estimated=False),
+              sum(qb_prior) / (len(qb_prior) + 12))
+    return values, sum(row.get("as_of_method") == "estimated" for row in visible)
 
 
-FEATURES = ("epa", "rest", "qb_change", "injury_offense", "injury_defense", "injury_special", "qb_margin")
+INJURY_FEATURES = ("injury_offense", "injury_defense", "injury_special")
+DATED_INJURY_FEATURES = tuple(f"{name}_dated" for name in INJURY_FEATURES)
+FEATURES = ("epa", "rest", "qb_change", *INJURY_FEATURES, *DATED_INJURY_FEATURES, "qb_margin")
 
 
 def build(db, data_dir):
@@ -230,9 +245,9 @@ def build(db, data_dir):
             rating, previous, qbs = _history_state(games, game["fold_cutoff"], key)
             active_week = key
         home, away = (franchise(game[f"{side}_team"]) for side in ("home", "away"))
-        values = [
+        values, estimated_counts = zip(*(
             _team_features(game, team, previous, qbs, plays, injuries) for team in (home, away)
-        ]
+        ))
         forecast = rating.forecast(home, away, game["location"])
         weather = forecasts.get(game["game_id"], {})
         panel.append({
@@ -243,6 +258,7 @@ def build(db, data_dir):
             "elo_gap": forecast["home_rating"] - forecast["away_rating"],
             "home_field": int(game["location"] != "Neutral"),
             "outdoor": int(game["roof"] in {"outdoors", "open"}),
+            "estimated_injury_reports": sum(estimated_counts),
             "temperature_f": weather.get("temperature_f"), "wind_mph": weather.get("wind_mph"),
         })
     frame = pd.DataFrame(panel)

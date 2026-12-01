@@ -13,9 +13,10 @@ import numpy as np
 import pandas as pd
 import sklearn
 import yaml
-from filelock import FileLock
+from ..collection_lock import flush_skips, writer_lock
 
 from ..collection import _transaction
+from ..storage.store import initialize
 from . import experiments, ledger, panel, report
 
 EXPERIMENT = "NFL Lab Milestone 3 · 2018–2024 development"
@@ -61,6 +62,7 @@ def _log_models(results, outcomes, variants, run_folds):
 
 def run(project, source_panel=None):
     data = project / "data"
+    skill_ledger = ledger.find_ledger(project)
     settings = yaml.safe_load((project / "config.yaml").read_text(encoding="utf-8"))["research"]
     if source_panel:
         frame = pd.read_csv(source_panel, parse_dates=["kickoff", "cutoff", "fold_cutoff", "label_at", "market_at"])
@@ -98,7 +100,7 @@ def run(project, source_panel=None):
         source = Path(__file__).resolve().parent
         code_files = sorted(source.glob("*.py")) + [source.parent / name for name in ("baselines.py", "predict.py")]
         code_hash = sha256(b"".join(path.read_bytes() for path in code_files)).hexdigest()
-        seed_source = "skill TESTING" if ledger._testing_entries(ledger.find_ledger(project)) else "working descriptions"
+        seed_source = "the skill ledger TESTING section"
         with mlflow.start_run(run_name="development sweep") as parent:
             run_id = parent.info.run_id
             mlflow.log_params({
@@ -119,15 +121,17 @@ def run(project, source_panel=None):
             (staging / "milestone_3.md").write_text(markdown, encoding="utf-8")
             mlflow.log_artifacts(str(staging))
 
-    with FileLock(str(data / ".collection.lock"), timeout=45):
+    with writer_lock(data, ["experiment"]):
         with duckdb.connect(str(data / "lab.duckdb")) as db:
+            initialize(db)
+            flush_skips(db, data)
             with _transaction(db):
-                ledger.record(db, project, run_id, outcomes, results)
+                ledger.record(db, skill_ledger, run_id, outcomes, results, folds)
     reports = project / "reports"
     reports.mkdir(exist_ok=True)
     destination = reports / "milestone_3.md"
     destination.write_text(markdown, encoding="utf-8")
-    ledger.append_rejections(project, run_id, outcomes, results)
+    ledger.append_rejections(skill_ledger, run_id, outcomes, results)
     print(f"MLflow run {run_id} · {tracking / experiment.experiment_id / run_id}")
     print(destination)
     return 0
