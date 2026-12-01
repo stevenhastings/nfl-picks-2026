@@ -35,6 +35,16 @@ Kept so we don't rediscover bad ideas.
 | ID | Belief | Why retired | Evidence | Retired |
 |---|---|---|---|---|
 | – | – | – | – | – |
+| M3-b91e4304-01 | `elo_qb_home` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.01533; Δ log loss +0.03544. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-02 | `elo_tuned_home` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.01991; Δ log loss +0.04459. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-03 | `market_all` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.00151; Δ log loss +0.00541. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-04 | `market_all_dated` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.00151; Δ log loss +0.00541. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-05 | `market_epa` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.00005; Δ log loss +0.00027. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-06 | `market_injury_units` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.00104; Δ log loss +0.00492. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-07 | `market_injury_units_dated` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.00104; Δ log loss +0.00492. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-08 | `market_qb_change` candidate | Missed the closing-market gate (qualifying seasons: 2024). | 1,935 games, 2018–2024. Δ Brier +0.00029; Δ log loss +0.00079. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-09 | `market_recalibrated` candidate | Missed the closing-market gate (qualifying seasons: none). | 1,935 games, 2018–2024. Δ Brier +0.00003; Δ log loss +0.00020. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
+| M3-b91e4304-10 | `market_rest` candidate | Missed the closing-market gate (qualifying seasons: 2023). | 1,935 games, 2018–2024. Δ Brier +0.00020; Δ log loss +0.00058. [Season results](../../reports/milestone_3.md). MLflow `b91e4304b42b485e8901ca7308c6e607`. | 2026-12-01 |
 
 ---
 

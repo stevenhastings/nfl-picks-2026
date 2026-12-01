@@ -6,6 +6,7 @@ from pathlib import Path
 from .baselines import market_probability
 from .collectors.common import EASTERN, utc_now
 from .predict import records
+from .research.proposals import propose_from_grades
 
 
 def score(probability, home, away):
@@ -62,6 +63,7 @@ def grade(db, *, now=None):
         """).fetchall()
     } if games else {}
     inserted = 0
+    updated_weeks = set()
     for row in games:
         home, away = row["home_score"], row["away_score"]
         actual, correct, brier, loss = score(row["home_win_probability"], home, away)
@@ -85,6 +87,9 @@ def grade(db, *, now=None):
             row["closing_spread"], row["closing_total"], closing_probability,
         ])
         inserted += 1
+        updated_weeks.add((row["season"], row["week"]))
+    for season, week in sorted(updated_weeks):
+        propose_from_grades(db, season, week)
     return inserted
 
 

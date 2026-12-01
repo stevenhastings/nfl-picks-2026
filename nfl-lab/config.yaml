@@ -1,6 +1,6 @@
 start_season: 2015
 retry_backoff_seconds: 5
-weather_forecasts: false
+weather_forecasts: true
 odds:
   routine_interval_hours: 12
   final_window_minutes: 3
@@ -8,3 +8,8 @@ odds:
   routine_credit_limit: 240
   markets: [h2h, spreads, totals]
   bookmakers: [draftkings, fanduel, betmgm]
+research:
+  minimum_passing_seasons: 3
+  calibration_tolerance: 0.0
+  bootstrap_samples: 4000
+  bootstrap_seed: 7821
