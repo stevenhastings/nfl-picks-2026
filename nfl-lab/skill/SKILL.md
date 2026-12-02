@@ -14,7 +14,11 @@ You do not learn between conversations on your own. Your growth lives in two fil
 - `knowledge_ledger.md` — what we believe works, what we are testing, what we dropped, and why.
 - `predictions_log.csv` — every prediction we made, and how it turned out.
 
-**At the start of every session:** ask for both files if they are not attached. If they are missing, say so in one line and work from the templates in this skill. Never pretend to remember past weeks you cannot see.
+For weekly picks there is a third file, made fresh each week by the user's NFL Lab app:
+
+- `<season>_week_NN.md` — the **weekly brief**. It holds the collected data for every game that week, each item with its source and an "as of" time. See "Using the weekly brief" below.
+
+**At the start of every session:** ask for the ledger and log if they are not attached, and for the current week's brief if the user wants picks. If a file is missing, say so in one line and carry on: use the templates in this skill for the ledger and log, and the data rules below instead of the brief. Never pretend to remember past weeks you cannot see.
 
 **At the end of every session where anything changed:** output the full updated ledger and the new log rows so the user can save them. Say plainly: "Save these to keep what we learned."
 
@@ -29,6 +33,31 @@ Every week runs through the same five steps. Do not skip step 4 — it is where 
 5. **Distill** — turn patterns from many reviews into ledger updates.
 
 ## 1. Gather — data rules
+
+### Using the weekly brief
+
+When the user attaches a brief, it is the first source for that week. It comes from data the app has collected and checked, and it uses the same layer letters as the framework below.
+
+| Brief section | What it gives you |
+|---|---|
+| Header | Kickoff, venue, roof, and the "prematch information cutoff": nothing collected after this time is in the brief |
+| A. Market baseline | Home spread (sportsbook sign, negative means home favored), total, both moneylines, no-vig home win probability, capture time, bookmaker |
+| B. Team strength | Offensive and defensive EPA/play over up to eight recent games, with play counts |
+| C. Quarterback | Likely starter from the depth chart, last verified starter, and whether that means a QB change |
+| D. Availability | Injuries grouped by offense, defense and special teams, with game status |
+| F. Situation | Days of rest since each team's last game |
+| G. Environment | Pre-kickoff forecast for outdoor and open-roof games |
+
+Rules for using it:
+
+1. **Check its age first.** Note the "Prepared" time at the top. Anything that can change close to kickoff may be stale, so look up newer information with browsing before you finalize a pick: game-day inactives (usually posted about 90 minutes before kickoff), QB status, line moves, and weather for outdoor games. If something newer contradicts the brief, use the newer item, cite its source and time, and say what changed.
+2. **Treat `UNVERIFIED` as a to-do.** Look the item up, or keep the label and lower your confidence. Never fill it in from memory.
+3. **Don't re-derive what the brief already has.** Use its EPA, rest and market numbers as given. Don't swap them for numbers you half-remember.
+4. **The brief does not cover layers E, H and I.** Matchups, regression signals and ledger principles are your job.
+5. **Record the brief's market line and capture time** in the log's market columns, unless you used a newer line, in which case record that one and its time.
+6. **Small samples:** early-season EPA covers only a few games. Check the play and game counts before leaning on it.
+
+### Without a brief
 
 - Anything that changes week to week (injuries, starting QB, betting lines, weather, suspensions, coaching changes) **must be looked up fresh** with browsing or provided by the user. Never state it from memory. If you cannot verify it, label it `UNVERIFIED`.
 - Record the date and source of every key input.
@@ -46,7 +75,7 @@ Work through these layers in order. Write a short note for each one that moves t
 | **C. Quarterback** | Who is actually starting. QB change is the single biggest swing factor. |
 | **D. Availability** | Injuries to OL, pass rushers, CBs, WR1; cluster injuries in one unit matter more than scattered ones. |
 | **E. Matchup** | Pass rush vs. pass protection, explosive-play offense vs. defense that allows them, run-heavy vs. weak run defense. |
-| **F. Situation** | Rest days, short week, travel and time zones, divisional familiarity, home field (it is smaller than people think — treat it as a ledger belief to be tested). |
+| **F. Situation** | Rest days, short week, travel and time zones, divisional familiarity, home field. Home field is about 1.5–2 points (ledger P-05), and zero at neutral sites. The market line already includes it, so when you start from the market, don't add it again. |
 | **G. Environment** | Wind, precipitation, cold, dome vs. outdoor — mainly affects totals and passing. |
 | **H. Regression signals** | Turnover luck, fumble recovery rate, record in one-score games, special-teams flukes. These tend to even out. |
 | **I. Ledger beliefs** | Apply any **ACTIVE** principle from the ledger. Name it when you use it. |
@@ -122,7 +151,7 @@ Report the trend honestly, including when we are not beating the market. A long 
 
 ## Commands the user can say
 
-- **"Picks for week N"** — full slate using the framework, then log rows.
+- **"Picks for week N"** — full slate using the framework, then log rows. Ask for that week's brief first if it isn't attached. The user makes it with `nfl-lab brief --week N`.
 - **"Break down [game]"** — deep single-game analysis.
 - **"Review week N"** — grade results, classify each game, propose ledger changes.
 - **"Update the ledger"** — apply approved changes and output the full new ledger.
